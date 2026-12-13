@@ -90,3 +90,14 @@
 .ai-badge.ok{background:#27b48f22;color:#1f9a79}
 .ai-keyrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 @media(max-width:720px){.nf-grid2,.nf-grid3,.ci-cards{grid-template-columns:1fr}.ci-facts{grid-template-columns:repeat(2,1fr)}.nf-swap{grid-template-columns:1fr}.nf-swap>button{width:100%}.ai-panel{padding:16px}}
+/* AI provider picker */
+.ai-providers{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.ai-pchip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:20px;padding:7px 13px;font-size:12.5px;font-weight:700}
+.ai-pchip:hover{border-color:var(--purple)}
+.ai-pchip.on{border-color:var(--purple);background:#7466eb1a;color:var(--purple)}
+.ai-pchip em{font-style:normal;font-size:10px;font-weight:800;border-radius:20px;padding:2px 7px;background:#7466eb26;color:var(--purple)}
+.ai-pchip em.saved{background:#27b48f22;color:#1f9a79}
+.ai-modelrow{display:flex;gap:10px;align-items:flex-end;margin-top:10px}
+.ai-modelrow .form-field{flex:1;min-width:0}
+.provider-key-head small a{color:var(--purple);font-weight:700;margin-left:4px}
+@media(max-width:720px){.ai-modelrow{flex-direction:column;align-items:stretch}}

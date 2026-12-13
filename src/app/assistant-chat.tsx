@@ -6,7 +6,7 @@ import { Bot } from "lucide-react";
 import { authHeaders } from "@/lib/supabase-browser";
 
 type Msg = { role: "user" | "assistant"; content: string };
-type Status = { configured: boolean; unreadable?: boolean; model?: string; share?: boolean; encryptionReady?: boolean };
+type Status = { configured: boolean; unreadable?: boolean; model?: string; providerLabel?: string | null; share?: boolean; encryptionReady?: boolean };
 const STORE = "dailywise-assistant-chat";
 
 /* A small, safe markdown renderer (bold, inline code, lists, headings). It never renders raw HTML. */
@@ -100,10 +100,10 @@ export default function AssistantChat({ connected, currency, hasChit }: { connec
   const suggestions = ["How much did I spend this month, and on what?", "Which jar has the most free cash?", "What bills are due soon?", hasChit ? "Should I take my chit now or wait?" : "How do I transfer money between jars?", "How do I change a jar's account?"];
   const ready = connected && status?.configured && !status.unreadable;
   return <section className="panel ai-panel" aria-label="Ask dailywise AI">
-    <div className="panel-title-row"><div><h2><Bot size={17} style={{ verticalAlign: "-3px", marginRight: 7 }} />Ask dailywise AI{ready && status?.model ? <span className="ai-badge ok">{status.model}</span> : null}</h2><p>Questions about your money, or how to use any screen</p></div>{messages.length > 0 && <button className="outline-btn" onClick={() => { abortRef.current?.abort(); setMessages([]); setError(""); }}>Clear</button>}</div>
+    <div className="panel-title-row"><div><h2><Bot size={17} style={{ verticalAlign: "-3px", marginRight: 7 }} />Ask dailywise AI{ready && status?.model ? <span className="ai-badge ok">{status.providerLabel ? `${status.providerLabel} · ` : ""}{status.model}</span> : null}</h2><p>Questions about your money, or how to use any screen</p></div>{messages.length > 0 && <button className="outline-btn" onClick={() => { abortRef.current?.abort(); setMessages([]); setError(""); }}>Clear</button>}</div>
     {!connected ? <div className="ai-empty"><span>Sign in to your workspace (Settings → Account) to use the assistant. It answers from your own synced data.</span></div>
       : !status ? <div className="ai-empty"><span>Loading the assistant…</span></div>
-      : !status.configured || status.unreadable ? <div className="ai-empty"><span>{status.unreadable ? "Your saved OpenAI key can no longer be read. Enter it again in Settings → AI assistant." : "Add your OpenAI API key in Settings → AI assistant to ask questions about your spending, budgets, jars, chits, or how to use the app."}</span></div>
+      : !status.configured || status.unreadable ? <div className="ai-empty"><span>{status.unreadable ? "Your saved API key can no longer be read. Enter it again in Settings → AI assistant." : "Add an API key (OpenAI, OpenRouter, Google AI Studio or another provider) in Settings → AI assistant to ask questions about your spending, budgets, jars, chits, or how to use the app."}</span></div>
       : <>
         {messages.length > 0 ? <div ref={scrollRef} className="ai-msgs" aria-live="polite">{messages.map((m, i) => <div key={i} className={`ai-msg ${m.role}`}><div className="ai-bubble">{m.role === "assistant" ? m.content ? <Markdown text={m.content} /> : <span className="ai-thinking">Thinking…</span> : m.content}</div></div>)}</div>
           : <div className="ai-suggest">{suggestions.map(s => <button key={s} type="button" disabled={loading} onClick={() => void send(s)}>{s}</button>)}</div>}
@@ -112,7 +112,7 @@ export default function AssistantChat({ connected, currency, hasChit }: { connec
           <textarea rows={1} maxLength={2000} placeholder="Ask about your money or the app…" aria-label="Your question" value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(input); } }} />
           {loading ? <button type="button" className="outline-btn" onClick={() => abortRef.current?.abort()}>Stop</button> : <button type="submit" className="primary-btn" disabled={!input.trim()}>Send</button>}
         </form>
-        <p className="nf-note" style={{ marginTop: 8 }}>{status.share === false ? "Data sharing is off, so answers are general." : "A summary of your finances is sent to OpenAI to answer."} AI can make mistakes; check important numbers.</p>
+        <p className="nf-note" style={{ marginTop: 8 }}>{status.share === false ? "Data sharing is off, so answers are general." : "A summary of your finances is sent to your AI provider to answer."} AI can make mistakes; check important numbers.</p>
       </>}
   </section>;
 }

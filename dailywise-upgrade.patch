@@ -1,7 +1,7 @@
 From 61a0336913a9e6b5dc62b88dd366fc9220de5cb8 Mon Sep 17 00:00:00 2001
 From: dailywise integration <integration@users.noreply.github.com>
 Date: Sun, 13 Dec 2026 06:39:44 +0000
-Subject: [PATCH] Add jar transfers, Chit Intelligence and an AI assistant
+Subject: [PATCH 1/2] Add jar transfers, Chit Intelligence and an AI assistant
  (additive, no schema change)
 
 * Jar-to-jar transfers, plus a Yes/No choice that moves a jar's balance when its mapped account changes.
@@ -8697,6 +8697,1387 @@ index 0000000..306ab86
 +  if (receivingAccount && item.fromAccountId !== item.toAccountId && accountCash(without, receivingAccount) < -0.001) return `${receivingAccount.name} no longer holds this money. Reverse or remove the later spending first.`;
 +  return null;
 +}
+-- 
+2.39.5
+
+
+From 7a865072def5df245ac1d89ae7688d6ee8ebead1 Mon Sep 17 00:00:00 2001
+From: dailywise integration <integration@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 12:07:08 +0000
+Subject: [PATCH 2/2] AI assistant: work with OpenRouter, Google AI Studio
+ (Gemini) and any OpenAI-compatible provider
+
+* Providers: OpenAI, OpenRouter, Google AI Studio (Gemini), Groq, Mistral, DeepSeek, xAI, Together, Anthropic,
+  plus "Custom" for any OpenAI-compatible base URL. One encrypted key per provider per user (user_api_keys rows
+  `openai` [unchanged name], `ai:<id>`, and `ai:active`), switchable without re-entering keys. No schema change;
+  rows saved by the previous release are read as OpenAI.
+* Saving a key verifies it (and the model) with the provider first; errors are mapped for each provider's real
+  response shape (Gemini and xAI answer 400 for a bad key; Mistral/Cerebras/OpenRouter use other bodies).
+* POST /api/assistant/models lists a provider's real model names for the Settings "Load models" button.
+* Custom base URLs are restricted (public https only, private/metadata addresses refused at connect time,
+  redirects refused) because the server calls them.
+* Chat: streams from any provider, handles servers that ignore `stream`, models that reject a system message,
+  and provider errors that arrive mid-stream.
+* Settings: provider picker, per-provider saved keys, base URL for Custom, model box with loaded suggestions.
+  Provider buttons stay disabled until saved status has loaded (fixes a click being undone by a late reply).
+
+package.json / package-lock.json, supabase/schema.sql, src/db/*, vercel.json and all other API routes are unchanged.
+---
+ .env.example                          |  10 +-
+ README.md                             |   2 +-
+ docs/UPGRADE_NOTES.md                 |  16 +-
+ src/app/api/assistant/models/route.ts |  51 ++++++
+ src/app/api/assistant/route.ts        | 243 ++++++++++++++++----------
+ src/app/assistant-chat.tsx            |   8 +-
+ src/app/assistant-settings.tsx        | 108 +++++++++---
+ src/app/new-features.css              |  11 ++
+ src/lib/ai-providers.ts               |  72 ++++++++
+ src/lib/assistant-context.ts          |   2 +-
+ src/lib/assistant-errors.ts           |  73 ++++++--
+ src/lib/assistant-http.ts             | 189 ++++++++++++++++++++
+ src/lib/assistant-limit.ts            |  16 ++
+ src/lib/assistant-provider.ts         | 152 ++++++++++++++++
+ src/lib/assistant-store.ts            | 105 ++++++++---
+ 15 files changed, 890 insertions(+), 168 deletions(-)
+ create mode 100644 src/app/api/assistant/models/route.ts
+ create mode 100644 src/lib/ai-providers.ts
+ create mode 100644 src/lib/assistant-http.ts
+ create mode 100644 src/lib/assistant-limit.ts
+ create mode 100644 src/lib/assistant-provider.ts
+
+diff --git a/.env.example b/.env.example
+index 69e0c09..f9a063b 100644
+--- a/.env.example
++++ b/.env.example
+@@ -23,6 +23,12 @@ VAPID_SUBJECT=mailto:you@example.com
+ FINNHUB_API_KEY=
+ TWELVEDATA_API_KEY=
+ 
+-# --- NEW, optional: only for an OpenAI-compatible proxy or for testing. Leave unset in production. ---
+-# Each user saves their own OpenAI key in Settings -> AI assistant (encrypted per user); there is no shared key.
++# --- NEW, optional: leave all of these unset in production. ---
++# Each user saves their own AI key (OpenAI, OpenRouter, Google AI Studio, ...) in Settings -> AI assistant, encrypted per user;
++# there is no shared key.
++# Send a built-in provider through your own proxy/gateway:
+ # OPENAI_BASE_URL=https://api.openai.com/v1
++# ASSISTANT_OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
++# ASSISTANT_GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
++# Self-hosting only: allow *Custom* providers on http / private addresses. Ignored on Vercel.
++# ASSISTANT_ALLOW_PRIVATE_HOSTS=true
+diff --git a/README.md b/README.md
+index c8e611f..adf0c66 100644
+--- a/README.md
++++ b/README.md
+@@ -97,6 +97,6 @@ Export current records to XLSX or transactions to CSV from Settings. The `/api/h
+ * **Jar transfers** (Money jars -> *Transfer*): move money between jars. Jars in the same account change only their balances; jars in different accounts also move the cash between those accounts. Transfers are not income or spending and can be reversed from *Recent transfers*.
+ * **Changing a jar's account**: after choosing a different mapped account in the jar form you answer **Yes** (move the jar's whole balance to the new account) or **No** (only change the mapping; past money stays in the old account).
+ * **Chit Intelligence**: each chit fund card shows whether to take the chit at the next auction or wait, and opens a full profit/loss comparison with reinvestment value, break-even return, a walk-away bid and a place to record real auction results. *Investments -> Chit calculator* works for a chit you have not joined.
+-* **AI assistant**: Settings -> *AI assistant (ChatGPT)* stores your own OpenAI key (encrypted with `API_KEY_ENCRYPTION_SECRET`, never sent back to the browser). Once saved, a chat on Home answers questions about your money and the app. You can switch off sharing your numbers.
++* **AI assistant**: Settings -> *AI assistant* takes your own API key from **OpenAI, OpenRouter, Google AI Studio (Gemini), Groq, Mistral, DeepSeek, xAI, Together, Anthropic** or any **OpenAI-compatible** service (choose *Custom* and enter its base URL). Keys are verified, then stored encrypted with `API_KEY_ENCRYPTION_SECRET` and never sent back to the browser; you can keep a key for several providers and switch between them, and *Load models* shows each provider's current model names. Once saved, a chat on Home answers questions about your money and the app. You can switch off sharing your numbers.
+ 
+ See [docs/UPGRADE_NOTES.md](docs/UPGRADE_NOTES.md) for storage details, environment variables and safe deployment steps.
+diff --git a/docs/UPGRADE_NOTES.md b/docs/UPGRADE_NOTES.md
+index b0e6826..40643fd 100644
+--- a/docs/UPGRADE_NOTES.md
++++ b/docs/UPGRADE_NOTES.md
+@@ -9,14 +9,14 @@ Branch: `feature/jar-transfers-chit-intelligence-ai-assistant` (based on `main`
+ | **Jar-to-jar transfers** | Money jars -> *Transfer*; *Recent transfers* panel with *Reverse* | new entity `jarTransfers` in `finance_records` |
+ | **Choose Yes/No when a jar's account changes** | the existing jar edit form -> Mapped account | an `accountMove` record in `jarTransfers` (only on *Yes*) |
+ | **Chit Intelligence** | each chit card ("advice" strip) and Investments -> *Chit calculator* | entities `chitPlans`, `chitAuctions` in `finance_records` |
+-| **AI assistant (ChatGPT)** | chat panel on Home; key/model/privacy in Settings -> *AI assistant* | encrypted row in `user_api_keys` (`provider = 'openai'`) |
++| **AI assistant** (OpenAI, OpenRouter, Google AI Studio/Gemini, Groq, Mistral, DeepSeek, xAI, Together, Anthropic, or any OpenAI-compatible service) | chat panel on Home; provider, key, model and privacy in Settings -> *AI assistant* | encrypted rows in `user_api_keys`: `openai` (unchanged name), `ai:<provider>` per extra provider, and `ai:active` (which one is in use) |
+ 
+ Same-account transfers change only jar balances; cross-account transfers also move cash between the two accounts. Transfers and account moves are never income or spending. With no `jarTransfers` records every balance function returns exactly what it did before.
+ 
+ ## Database: no migration is required
+ 
+ * `supabase/schema.sql` and `src/db/*` are **unchanged**. `finance_records.entity` is free text, so the three new entity names need no schema change.
+-* The AI key reuses `user_api_keys` and the existing `API_KEY_ENCRYPTION_SECRET` (AES-256-GCM, same format as the Finnhub/Twelve Data keys). The encrypted value is a small JSON document `{key, model, share}`.
++* Provider keys reuse `user_api_keys` and the existing `API_KEY_ENCRYPTION_SECRET` (AES-256-GCM, same format as the Finnhub/Twelve Data keys). The encrypted value is a small JSON document `{key, model, share}`.
+ * Row Level Security and the `finance_records_owner` policy are untouched. Every new query is scoped to the user verified from the Supabase bearer token.
+ * Verified: `supabase/schema.sql` applies cleanly twice (idempotent) and the Drizzle schema matches it column for column.
+ * Nothing in this branch writes to, truncates or resets production data, and there is no reset/seed endpoint.
+@@ -24,15 +24,16 @@ Same-account transfers change only jar balances; cross-account transfers also mo
+ ## Environment variables
+ 
+ No new required variable. Existing ones keep working: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_DATABASE_URL`, `API_KEY_ENCRYPTION_SECRET`, `CRON_SECRET`, `VAPID_*`, `FINNHUB_API_KEY`, `TWELVEDATA_API_KEY`.
+-`API_KEY_ENCRYPTION_SECRET` must be set (>= 24 characters) for users to save an OpenAI key, exactly as for the market-price keys.
+-Optional and new: `OPENAI_BASE_URL` (proxy/testing only). There is deliberately **no** shared `OPENAI_API_KEY` fallback, so open sign-ups can never spend your credit.
++`API_KEY_ENCRYPTION_SECRET` must be set (>= 24 characters) for users to save an AI key, exactly as for the market-price keys.
++Optional and new (all unset by default): `ASSISTANT_<PROVIDER>_BASE_URL` (e.g. `ASSISTANT_OPENROUTER_BASE_URL`) and `OPENAI_BASE_URL` point a built-in provider at your own proxy/gateway; `ASSISTANT_ALLOW_PRIVATE_HOSTS=true` lets *Custom* providers use http/private addresses for self-hosting (**ignored on Vercel**). There is deliberately **no** shared AI key, so open sign-ups can never spend your credit.
+ 
+ ## API
+ 
+ | Route | Change |
+ | --- | --- |
+ | `/api/data` | contract unchanged. Validates the 3 new entities; blocks deleting a jar/account that has transfers; transfers can be created and reversed, not edited. |
+-| `/api/assistant` | **new**. `GET` status, `PUT` save key/model/share (key verified with OpenAI first), `DELETE`, `POST` chat (streams plain text). Bearer token verified server-side. |
++| `/api/assistant` | **new**. `GET` status (providers with a saved key, the one in use; never a key), `PUT {provider?, apiKey?, model?, share?, baseUrl?}` save a key / switch provider / change model (the key and model are verified with the provider first), `DELETE {provider?}`, `POST` chat (streams plain text). A request without `provider` means OpenAI, as in the previous release. Bearer token verified server-side. |
++| `/api/assistant/models` | **new**. `POST {provider, apiKey?, baseUrl?}` lists the models a provider offers so Settings can show real, current names. Rate limited (20 per 5 minutes per user). |
+ | `/api/keys`, `/api/quotes`, `/api/import`, `/api/notifications*`, `/api/cron/*`, `/api/health` | not modified (see "Behaviour to be aware of" for import). `/api/reset` does not exist in this repository. |
+ 
+ ## Deploying safely (Vercel)
+@@ -50,5 +51,8 @@ Optional and new: `OPENAI_BASE_URL` (proxy/testing only). There is deliberately
+ * Deleting a chit investment leaves its `chitPlans`/`chitAuctions` rows behind (harmless; they are ignored).
+ * Changing a jar's account with *Yes* makes two requests (move record, then the jar update). If the second fails the app removes the move record again; if the browser is closed in between, the move can be undone from *Recent transfers*.
+ * The assistant needs a signed-in workspace. In demo mode (not signed in) the panel only explains that.
+-* If `API_KEY_ENCRYPTION_SECRET` is ever changed, saved OpenAI keys become unreadable and users are asked to re-enter them (same as the market-price keys).
++* If `API_KEY_ENCRYPTION_SECRET` is ever changed, saved AI keys become unreadable and users are asked to re-enter them (same as the market-price keys).
++* **Several providers per user.** Each user can keep a key for every provider and switch between them in Settings; one is "in use". Keys saved by the previous release (the `openai` row) are read as OpenAI with no migration. Rolling back to the previous deployment keeps working for OpenAI users; keys for other providers are simply ignored by the old code.
++* **Custom providers.** The base URL is typed by the user and called from your server, so it is restricted: public `https` only, no credentials or query in the URL, private/loopback/link-local/metadata addresses are refused (checked again at connect time, which also defeats DNS tricks), redirects are not followed. The built-in providers use fixed addresses.
++* **Model names change often.** The built-in defaults are only starting points. Saving checks the model against the provider's own list (and suggests real ones), and *Load models* shows the current list.
+ * `package-lock.json` is new: the original repository had none, so Vercel used to resolve version ranges at build time. The lock pins what resolved on the day it was generated (for example `@supabase/supabase-js` 2.120.0, `next` 16.4.2).
+diff --git a/src/app/api/assistant/models/route.ts b/src/app/api/assistant/models/route.ts
+new file mode 100644
+index 0000000..aa617a1
+--- /dev/null
++++ b/src/app/api/assistant/models/route.ts
+@@ -0,0 +1,51 @@
++import { NextResponse } from "next/server";
++import { authenticatedUser, supabaseConfigured } from "@/lib/supabase-server";
++import { ApiError, describeProviderError, isBadKey, extractErrorInfo } from "@/lib/assistant-errors";
++import { rateLimited } from "@/lib/assistant-limit";
++import { listModelIds, resolveEndpoint } from "@/lib/assistant-provider";
++import { readAssistantState } from "@/lib/assistant-store";
++import { isProviderId, providerById } from "@/lib/ai-providers";
++
++export const dynamic = "force-dynamic";
++export const maxDuration = 30;
++
++/**
++ * POST { provider, apiKey?, baseUrl? } -> { models: string[] }
++ * Lists the models a provider offers so the Settings screen can show real, current names. Uses the key typed in the form
++ * or, if none, the one saved for that provider. The key is only ever sent to the provider.
++ */
++export async function POST(request: Request) {
++  if (!supabaseConfigured()) return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
++  try {
++    const user = await authenticatedUser(request);
++    const body = ((await request.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
++    if (!isProviderId(body.provider)) throw new ApiError("Choose one of the listed providers.", 400);
++    const id = body.provider;
++    const preset = providerById(id);
++    if (rateLimited("models", user.id, 20)) throw new ApiError("You are loading model lists very quickly. Wait a few minutes and try again.", 429);
++
++    const state = await readAssistantState(user.id);
++    const stored = state.entries[id];
++    const saved = stored && "entry" in stored ? stored.entry : null;
++    const typedKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
++    const key = typedKey || saved?.key || "";
++    // OpenRouter's catalogue is public; every other provider needs a key to list models.
++    if (!key && id !== "openrouter") throw new ApiError(`Enter your ${preset.label} API key first, then load the models.`, 400);
++    const baseUrl = id === "custom" ? (typeof body.baseUrl === "string" && body.baseUrl.trim()) || saved?.baseUrl || "" : undefined;
++    const endpoint = resolveEndpoint(id, { key, baseUrl }, new URL(request.url).origin);
++
++    const result = await listModelIds(endpoint);
++    if (!result.ok) {
++      const info = extractErrorInfo(result.body);
++      throw new ApiError(isBadKey(result.status, info) ? describeProviderError(endpoint.label, 401, result.body) : `${endpoint.label} would not list its models (${result.status}). You can still type a model name.`, isBadKey(result.status, info) ? 400 : 502);
++    }
++    const models = (result.ids ?? []).sort((a, b) => a.localeCompare(b)).slice(0, 800);
++    return NextResponse.json({ models });
++  } catch (error) {
++    if (error instanceof ApiError) return NextResponse.json({ error: error.message }, { status: error.status });
++    const message = error instanceof Error ? error.message : "Could not load the models.";
++    if (/^(Sign in to your Supabase|Your session has expired)/.test(message)) return NextResponse.json({ error: message }, { status: 401 });
++    console.error("[assistant/models]", error);
++    return NextResponse.json({ error: "Could not load the models. Please try again." }, { status: 500 });
++  }
++}
+diff --git a/src/app/api/assistant/route.ts b/src/app/api/assistant/route.ts
+index a28d8a5..551d1e7 100644
+--- a/src/app/api/assistant/route.ts
++++ b/src/app/api/assistant/route.ts
+@@ -1,23 +1,27 @@
+ import { NextResponse } from "next/server";
+ import { authenticatedUser, supabaseConfigured } from "@/lib/supabase-server";
+ import { buildSystemPrompt } from "@/lib/assistant-context";
+-import { describeOpenAiError } from "@/lib/assistant-errors";
+-import { DEFAULT_MODEL, deleteAssistantConfig, keyHint, loadFinanceForAssistant, readAssistantConfig, saveAssistantConfig, type AssistantConfig } from "@/lib/assistant-store";
++import { ApiError, describeProviderError, extractErrorInfo, isBadKey } from "@/lib/assistant-errors";
++import { rateLimited } from "@/lib/assistant-limit";
++import { describeNetworkError } from "@/lib/assistant-http";
++import { providerFetch, resolveEndpoint, presetBaseUrl, verifyProvider, type Endpoint } from "@/lib/assistant-provider";
++import { loadFinanceForAssistant, publicStatus, readAssistantState, removeEntry, saveEntry } from "@/lib/assistant-store";
++import { isProviderId, keyMismatchMessage, providerById, type ProviderId } from "@/lib/ai-providers";
+ 
+ export const dynamic = "force-dynamic";
+-export const maxDuration = 60; // saving a key verifies it with OpenAI; chat answers stream for up to a minute
++export const maxDuration = 60; // saving a key verifies it with the provider; chat answers stream for up to a minute
+ 
+ /**
+- * AI assistant.
+- *   GET    status of the signed-in user's assistant (never returns the key)
+- *   PUT    save / update the OpenAI key, model and "share my data" switch (the key is verified first)
+- *   DELETE remove the saved key
+- *   POST   ask a question; the answer streams back as plain text
+- * Every call verifies the Supabase access token server-side and only ever touches that user's rows.
++ * AI assistant. Works with OpenAI, OpenRouter, Google AI Studio (Gemini), Groq, Mistral, DeepSeek, xAI, Together,
++ * Anthropic, or any OpenAI-compatible service. Every provider's key is stored encrypted, per user.
++ *   GET    status: which providers have a key, which one is in use (never returns a key)
++ *   PUT    { provider?, apiKey?, model?, share?, baseUrl? }  save a key / switch provider / change model. The key is verified first.
++ *   DELETE { provider? }  remove one provider's key
++ *   POST   { messages, today?, currency? }  ask a question; the answer streams back as plain text
++ * A request without "provider" means OpenAI, exactly as before providers existed. Every call verifies the Supabase
++ * access token server-side and only ever touches that user's rows.
+  */
+-class ApiError extends Error { constructor(message: string, readonly status: number) { super(message); } }
+ const reply = (body: unknown, status = 200) => NextResponse.json(body, { status });
+-const openAiBase = () => (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+ const encryptionReady = () => (process.env.API_KEY_ENCRYPTION_SECRET || "").length >= 24;
+ 
+ function failure(error: unknown, fallback = 400) {
+@@ -29,34 +33,24 @@ function failure(error: unknown, fallback = 400) {
+   return reply({ error: message }, fallback);
+ }
+ 
+-async function verifyWithOpenAi(key: string, model: string) {
+-  let res: Response;
+-  try { res = await fetch(`${openAiBase()}/models/${encodeURIComponent(model)}`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000), cache: "no-store" }); }
+-  catch { throw new ApiError("Could not reach OpenAI to check the key. Check the connection and try again.", 502); }
+-  if (res.ok || res.status === 429 || res.status >= 500) return; // rate limits and outages do not prove the key is wrong
+-  throw new ApiError(describeOpenAiError(res.status, await res.json().catch(() => null), model), 400);
++const MODEL_NAME = /^[\w.:/@~+-]{1,120}$/;
++const bodyOf = async (request: Request) => ((await request.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
++const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
++function providerFrom(value: unknown): ProviderId {
++  if (value === undefined || value === null || value === "") return "openai";
++  if (!isProviderId(value)) throw new ApiError("Choose one of the listed providers.", 400);
++  return value;
+ }
+ 
+-// Best-effort brake (per server instance) so a runaway loop cannot burn through someone's OpenAI credit.
+-const recent = new Map<string, number[]>();
+-function tooMany(userId: string) {
+-  const now = Date.now();
+-  if (recent.size > 500) for (const [id, hits] of recent) if (!hits.some(t => now - t < 300_000)) recent.delete(id);
+-  const hits = (recent.get(userId) ?? []).filter(t => now - t < 300_000);
+-  if (hits.length >= 25) { recent.set(userId, hits); return true; }
+-  hits.push(now); recent.set(userId, hits);
+-  return false;
++async function statusOf(userId: string) {
++  return { encryptionReady: encryptionReady(), ...publicStatus(await readAssistantState(userId)) };
+ }
+ 
+ export async function GET(request: Request) {
+   if (!supabaseConfigured()) return reply({ error: "Supabase is not configured." }, 503);
+   try {
+     const user = await authenticatedUser(request);
+-    const stored = await readAssistantConfig(user.id);
+-    const base = { encryptionReady: encryptionReady() };
+-    if (!stored) return reply({ ...base, configured: false, model: DEFAULT_MODEL, share: true });
+-    if ("unreadable" in stored) return reply({ ...base, configured: true, unreadable: true, model: DEFAULT_MODEL, share: true });
+-    return reply({ ...base, configured: true, hint: keyHint(stored.config.key), model: stored.config.model, share: stored.config.share });
++    return reply(await statusOf(user.id));
+   } catch (error) { return failure(error, 401); }
+ }
+ 
+@@ -64,25 +58,36 @@ export async function PUT(request: Request) {
+   if (!supabaseConfigured()) return reply({ error: "Supabase is not configured." }, 503);
+   try {
+     const user = await authenticatedUser(request);
+-    const body = (await request.json().catch(() => ({}))) as { apiKey?: unknown; model?: unknown; share?: unknown };
+-    const model = typeof body.model === "string" && body.model.trim() ? body.model.trim() : "";
+-    if (model && !/^[\w.:/-]{1,80}$/.test(model)) throw new ApiError("Enter a valid model name, for example gpt-4o-mini.", 400);
+-    const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
++    const body = await bodyOf(request);
++    const id = providerFrom(body.provider);
++    const preset = providerById(id);
+     if (!encryptionReady()) throw new ApiError("Set API_KEY_ENCRYPTION_SECRET in Vercel (at least 24 random characters) to save your API keys securely.", 400);
+-    const stored = await readAssistantConfig(user.id);
+-    let config: AssistantConfig;
++
++    const state = await readAssistantState(user.id);
++    const existing = state.entries[id];
++    const saved = existing && "entry" in existing ? existing.entry : null;
++    const apiKey = text(body.apiKey);
+     if (apiKey) {
+-      if (apiKey.length < 20 || apiKey.length > 300 || /\s/.test(apiKey)) throw new ApiError("That does not look like an OpenAI API key (they start with sk-). Paste the whole key without spaces.", 400);
+-      const chosen = model || (stored && "config" in stored ? stored.config.model : DEFAULT_MODEL);
+-      await verifyWithOpenAi(apiKey, chosen);
+-      config = { key: apiKey, model: chosen, share: typeof body.share === "boolean" ? body.share : stored && "config" in stored ? stored.config.share : true };
+-    } else {
+-      if (!stored || "unreadable" in stored) throw new ApiError("Enter your OpenAI API key first.", 400);
+-      if (model && model !== stored.config.model) await verifyWithOpenAi(stored.config.key, model);
+-      config = { key: stored.config.key, model: model || stored.config.model, share: typeof body.share === "boolean" ? body.share : stored.config.share };
++      if (apiKey.length < 16 || apiKey.length > 400 || /\s/.test(apiKey)) throw new ApiError("That does not look like an API key. Paste the whole key without spaces.", 400);
++      const wrong = keyMismatchMessage(id, apiKey, { skipPrefix: id !== "custom" && presetBaseUrl(id) !== preset.baseUrl.replace(/\/+$/, "") });
++      if (wrong) throw new ApiError(wrong, 400);
+     }
+-    await saveAssistantConfig(user.id, config);
+-    return reply({ ok: true, configured: true, hint: keyHint(config.key), model: config.model, share: config.share });
++    const key = apiKey || saved?.key;
++    if (!key) throw new ApiError(existing ? `The saved ${preset.label} key can no longer be read. Enter it again.` : `Enter your ${preset.label} API key first.`, 400);
++
++    const model = text(body.model) || saved?.model || preset.defaultModel;
++    if (!model) throw new ApiError("Enter the model name your provider should use.", 400);
++    if (!MODEL_NAME.test(model)) throw new ApiError("Enter a valid model name, for example gpt-4o-mini.", 400);
++
++    const baseUrl = id === "custom" ? text(body.baseUrl) || saved?.baseUrl || "" : undefined;
++    // For a custom provider this validates the address (public https only) before anything is called.
++    const endpoint = resolveEndpoint(id, { key, baseUrl }, new URL(request.url).origin);
++    const entry = { key, model, ...(id === "custom" ? { baseUrl: endpoint.baseUrl } : {}) };
++
++    const changed = !!apiKey || model !== saved?.model || (id === "custom" && endpoint.baseUrl !== saved?.baseUrl);
++    if (changed) await verifyProvider(endpoint, model);
++    await saveEntry(user.id, id, entry, typeof body.share === "boolean" ? body.share : state.share);
++    return reply({ ok: true, ...(await statusOf(user.id)) });
+   } catch (error) { return failure(error, 400); }
+ }
+ 
+@@ -90,12 +95,25 @@ export async function DELETE(request: Request) {
+   if (!supabaseConfigured()) return reply({ error: "Supabase is not configured." }, 503);
+   try {
+     const user = await authenticatedUser(request);
+-    await deleteAssistantConfig(user.id);
+-    return reply({ ok: true, configured: false });
++    const body = await bodyOf(request);
++    const state = await readAssistantState(user.id);
++    const id = body.provider === undefined ? (state.active ?? "openai") : providerFrom(body.provider);
++    await removeEntry(user.id, id);
++    return reply({ ok: true, ...(await statusOf(user.id)) });
+   } catch (error) { return failure(error, 400); }
+ }
+ 
+ type Msg = { role: "user" | "assistant"; content: string };
++const textOf = (content: unknown): string =>
++  typeof content === "string" ? content : Array.isArray(content) ? content.map(p => (typeof p === "string" ? p : typeof (p as { text?: unknown })?.text === "string" ? (p as { text: string }).text : "")).join("") : "";
++
++/** Some models reject a separate "system" message; fold it into the first user message instead. */
++function foldSystem(system: string, history: Msg[]): Msg[] {
++  const out = history.map(m => ({ ...m }));
++  const first = out.findIndex(m => m.role === "user");
++  out[first < 0 ? 0 : first].content = `${system}\n\n---\nUser question:\n${out[first < 0 ? 0 : first].content}`;
++  return out;
++}
+ 
+ export async function POST(request: Request) {
+   if (!supabaseConfigured()) return reply({ error: "Supabase is not configured." }, 503);
+@@ -109,60 +127,97 @@ export async function POST(request: Request) {
+       return content ? [{ role: m.role, content }] : [];
+     }).slice(-12);
+     if (!history.length || history[history.length - 1].role !== "user") throw new ApiError("Type a question first.", 400);
+-    if (tooMany(user.id)) throw new ApiError("You are sending messages very quickly. Wait a few minutes and try again.", 429);
++    if (rateLimited("chat", user.id, 25)) throw new ApiError("You are sending messages very quickly. Wait a few minutes and try again.", 429);
+     const today = typeof body?.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10);
+     const currency = typeof body?.currency === "string" && /^[A-Z]{3}$/.test(body.currency) ? body.currency : "USD";
+ 
+-    const stored = await readAssistantConfig(user.id);
+-    if (!stored) throw new ApiError("Add your OpenAI API key in Settings → AI assistant to start chatting.", 400);
++    const state = await readAssistantState(user.id);
++    const id = state.active;
++    const stored = id ? state.entries[id] : undefined;
++    if (!id || !stored) throw new ApiError("Add an API key in Settings → AI assistant to start chatting.", 400);
+     if ("unreadable" in stored) throw new ApiError("The saved API key can no longer be read (the encryption secret changed). Enter it again in Settings → AI assistant.", 400);
+-    const { key, model, share } = stored.config;
+-    const data = share ? await loadFinanceForAssistant(user.id) : null;
++    const { model } = stored.entry;
++    const endpoint = resolveEndpoint(id, stored.entry, new URL(request.url).origin);
++    const data = state.share ? await loadFinanceForAssistant(user.id) : null;
+     const system = buildSystemPrompt({ data, today, currency });
+ 
+-    let upstream: Response;
+-    try {
+-      upstream = await fetch(`${openAiBase()}/chat/completions`, {
+-        method: "POST",
+-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+-        body: JSON.stringify({ model, stream: true, messages: [{ role: "system", content: system }, ...history] }),
+-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(55_000)]),
+-        cache: "no-store",
+-      });
+-    } catch { throw new ApiError("Could not reach OpenAI. Check the connection and try again.", 502); }
+-    if (!upstream.ok || !upstream.body) {
++    const send = async (messages: Msg[], withSystem: boolean): Promise<Response> => {
++      try {
++        return await providerFetch(endpoint, "/chat/completions", {
++          method: "POST",
++          headers: { "Content-Type": "application/json" },
++          body: JSON.stringify({ model, stream: true, messages: [...(withSystem ? [{ role: "system", content: system }] : []), ...messages] }),
++          signal: AbortSignal.any([request.signal, AbortSignal.timeout(55_000)]),
++        });
++      } catch (e) { throw new ApiError(describeNetworkError(e, endpoint.label), 502); }
++    };
++    const fail = (res: Response, detail: unknown): never => {
++      const info = extractErrorInfo(detail);
++      // Never pass a provider's 401 through: the app would read it as "you are signed out of dailywise".
++      throw new ApiError(describeProviderError(endpoint.label, res.status, detail, model, id === "custom"), isBadKey(res.status, info) || res.status === 404 ? 400 : 502);
++    };
++
++    let upstream = await send(history, true);
++    if (!upstream.ok) {
+       const detail = await upstream.json().catch(() => null);
+-      // Never pass OpenAI's 401 through: the app would read it as "you are signed out of dailywise".
+-      throw new ApiError(describeOpenAiError(upstream.status, detail, model), upstream.status === 401 ? 400 : 502);
++      const info = extractErrorInfo(detail);
++      if ((upstream.status === 400 || upstream.status === 422) && /system|developer|instruction/i.test(info.message)) {
++        upstream = await send(foldSystem(system, history), false);
++        if (!upstream.ok) fail(upstream, await upstream.json().catch(() => null));
++      } else fail(upstream, detail);
+     }
++    return answerFrom(upstream, endpoint, model);
++  } catch (error) { return failure(error, 500); }
++}
+ 
+-    const reader = upstream.body.getReader();
+-    const decoder = new TextDecoder();
+-    const encoder = new TextEncoder();
+-    const stream = new ReadableStream<Uint8Array>({
+-      async start(controller) {
+-        let buffer = "";
+-        try {
+-          for (;;) {
+-            const { done, value } = await reader.read();
+-            if (done) break;
+-            buffer += decoder.decode(value, { stream: true });
+-            const lines = buffer.split("\n");
+-            buffer = lines.pop() ?? "";
+-            for (const raw of lines) {
+-              const line = raw.trim();
+-              if (!line.startsWith("data:")) continue;
+-              const payload = line.slice(5).trim();
+-              if (payload === "[DONE]") continue;
+-              try { const delta = JSON.parse(payload)?.choices?.[0]?.delta?.content; if (typeof delta === "string" && delta) controller.enqueue(encoder.encode(delta)); }
+-              catch { /* ignore keep-alive or partial frames */ }
++const TEXT_HEADERS = { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" };
++
++/** Turns the provider's reply (a server-sent-event stream, or a plain JSON answer from servers that ignore "stream") into streamed text. */
++async function answerFrom(upstream: Response, endpoint: Endpoint, model: string): Promise<Response> {
++  const type = upstream.headers.get("content-type") || "";
++  if (!type.includes("text/event-stream") && type.includes("application/json")) {
++    const body = (await upstream.json().catch(() => null)) as { choices?: { message?: { content?: unknown } }[] } | null;
++    const answer = textOf(body?.choices?.[0]?.message?.content);
++    const info = extractErrorInfo(body);
++    if (!answer && info.message) throw new ApiError(describeProviderError(endpoint.label, 502, body, model), 502);
++    return new Response(answer, { headers: TEXT_HEADERS });
++  }
++  if (!upstream.body) throw new ApiError(`${endpoint.label} sent an empty answer. Try again.`, 502);
++  const reader = upstream.body.getReader();
++  const decoder = new TextDecoder();
++  const encoder = new TextEncoder();
++  const stream = new ReadableStream<Uint8Array>({
++    async start(controller) {
++      let buffer = "";
++      let failed = false;
++      try {
++        for (;;) {
++          const { done, value } = await reader.read();
++          if (done) break;
++          buffer += decoder.decode(value, { stream: true });
++          const lines = buffer.split("\n");
++          buffer = lines.pop() ?? "";
++          for (const raw of lines) {
++            const line = raw.trim();
++            if (!line.startsWith("data:")) continue; // also skips ": keep-alive" comments some providers send
++            const payload = line.slice(5).trim();
++            if (payload === "[DONE]") continue;
++            let frame: { error?: unknown; choices?: { delta?: { content?: unknown } }[] };
++            try { frame = JSON.parse(payload); } catch { continue; }
++            if (frame.error && !failed) {
++              failed = true;
++              const info = extractErrorInfo(frame);
++              controller.enqueue(encoder.encode(`\n\n⚠️ ${endpoint.label} stopped the answer${info.message ? `: ${info.message.slice(0, 160)}` : "."}`));
++              continue;
+             }
++            const delta = textOf(frame.choices?.[0]?.delta?.content);
++            if (delta) controller.enqueue(encoder.encode(delta));
+           }
+-        } catch { controller.enqueue(encoder.encode("\n\n⚠️ The connection to OpenAI was interrupted. Please try again.")); }
+-        finally { controller.close(); }
+-      },
+-      cancel() { void reader.cancel().catch(() => undefined); },
+-    });
+-    return new Response(stream, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" } });
+-  } catch (error) { return failure(error, 500); }
++        }
++      } catch { controller.enqueue(encoder.encode(`\n\n⚠️ The connection to ${endpoint.label} was interrupted. Please try again.`)); }
++      finally { controller.close(); }
++    },
++    cancel() { void reader.cancel().catch(() => undefined); },
++  });
++  return new Response(stream, { headers: TEXT_HEADERS });
+ }
+diff --git a/src/app/assistant-chat.tsx b/src/app/assistant-chat.tsx
+index 329e229..62fdcc1 100644
+--- a/src/app/assistant-chat.tsx
++++ b/src/app/assistant-chat.tsx
+@@ -6,7 +6,7 @@ import { Bot } from "lucide-react";
+ import { authHeaders } from "@/lib/supabase-browser";
+ 
+ type Msg = { role: "user" | "assistant"; content: string };
+-type Status = { configured: boolean; unreadable?: boolean; model?: string; share?: boolean; encryptionReady?: boolean };
++type Status = { configured: boolean; unreadable?: boolean; model?: string; providerLabel?: string | null; share?: boolean; encryptionReady?: boolean };
+ const STORE = "dailywise-assistant-chat";
+ 
+ /* A small, safe markdown renderer (bold, inline code, lists, headings). It never renders raw HTML. */
+@@ -100,10 +100,10 @@ export default function AssistantChat({ connected, currency, hasChit }: { connec
+   const suggestions = ["How much did I spend this month, and on what?", "Which jar has the most free cash?", "What bills are due soon?", hasChit ? "Should I take my chit now or wait?" : "How do I transfer money between jars?", "How do I change a jar's account?"];
+   const ready = connected && status?.configured && !status.unreadable;
+   return <section className="panel ai-panel" aria-label="Ask dailywise AI">
+-    <div className="panel-title-row"><div><h2><Bot size={17} style={{ verticalAlign: "-3px", marginRight: 7 }} />Ask dailywise AI{ready && status?.model ? <span className="ai-badge ok">{status.model}</span> : null}</h2><p>Questions about your money, or how to use any screen</p></div>{messages.length > 0 && <button className="outline-btn" onClick={() => { abortRef.current?.abort(); setMessages([]); setError(""); }}>Clear</button>}</div>
++    <div className="panel-title-row"><div><h2><Bot size={17} style={{ verticalAlign: "-3px", marginRight: 7 }} />Ask dailywise AI{ready && status?.model ? <span className="ai-badge ok">{status.providerLabel ? `${status.providerLabel} · ` : ""}{status.model}</span> : null}</h2><p>Questions about your money, or how to use any screen</p></div>{messages.length > 0 && <button className="outline-btn" onClick={() => { abortRef.current?.abort(); setMessages([]); setError(""); }}>Clear</button>}</div>
+     {!connected ? <div className="ai-empty"><span>Sign in to your workspace (Settings → Account) to use the assistant. It answers from your own synced data.</span></div>
+       : !status ? <div className="ai-empty"><span>Loading the assistant…</span></div>
+-      : !status.configured || status.unreadable ? <div className="ai-empty"><span>{status.unreadable ? "Your saved OpenAI key can no longer be read. Enter it again in Settings → AI assistant." : "Add your OpenAI API key in Settings → AI assistant to ask questions about your spending, budgets, jars, chits, or how to use the app."}</span></div>
++      : !status.configured || status.unreadable ? <div className="ai-empty"><span>{status.unreadable ? "Your saved API key can no longer be read. Enter it again in Settings → AI assistant." : "Add an API key (OpenAI, OpenRouter, Google AI Studio or another provider) in Settings → AI assistant to ask questions about your spending, budgets, jars, chits, or how to use the app."}</span></div>
+       : <>
+         {messages.length > 0 ? <div ref={scrollRef} className="ai-msgs" aria-live="polite">{messages.map((m, i) => <div key={i} className={`ai-msg ${m.role}`}><div className="ai-bubble">{m.role === "assistant" ? m.content ? <Markdown text={m.content} /> : <span className="ai-thinking">Thinking…</span> : m.content}</div></div>)}</div>
+           : <div className="ai-suggest">{suggestions.map(s => <button key={s} type="button" disabled={loading} onClick={() => void send(s)}>{s}</button>)}</div>}
+@@ -112,7 +112,7 @@ export default function AssistantChat({ connected, currency, hasChit }: { connec
+           <textarea rows={1} maxLength={2000} placeholder="Ask about your money or the app…" aria-label="Your question" value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(input); } }} />
+           {loading ? <button type="button" className="outline-btn" onClick={() => abortRef.current?.abort()}>Stop</button> : <button type="submit" className="primary-btn" disabled={!input.trim()}>Send</button>}
+         </form>
+-        <p className="nf-note" style={{ marginTop: 8 }}>{status.share === false ? "Data sharing is off, so answers are general." : "A summary of your finances is sent to OpenAI to answer."} AI can make mistakes; check important numbers.</p>
++        <p className="nf-note" style={{ marginTop: 8 }}>{status.share === false ? "Data sharing is off, so answers are general." : "A summary of your finances is sent to your AI provider to answer."} AI can make mistakes; check important numbers.</p>
+       </>}
+   </section>;
+ }
+diff --git a/src/app/assistant-settings.tsx b/src/app/assistant-settings.tsx
+index 256c8ce..6381756 100644
+--- a/src/app/assistant-settings.tsx
++++ b/src/app/assistant-settings.tsx
+@@ -4,56 +4,114 @@ import "./new-features.css";
+ import { useEffect, useState } from "react";
+ import { Bot } from "lucide-react";
+ import { authHeaders } from "@/lib/supabase-browser";
++import { PROVIDERS, providerById, type ProviderId } from "@/lib/ai-providers";
+ 
+-type Status = { configured: boolean; unreadable?: boolean; hint?: string; model?: string; share?: boolean; encryptionReady?: boolean };
+-const MODELS = ["gpt-4o-mini", "gpt-4.1-mini", "gpt-5-mini", "gpt-4o", "gpt-4.1", "gpt-5"];
++type ProviderStatus = { id: ProviderId; label: string; saved: boolean; unreadable?: boolean; hint?: string; model?: string; baseUrl?: string };
++type Status = { configured: boolean; unreadable?: boolean; provider?: ProviderId | null; providerLabel?: string | null; hint?: string; model?: string; baseUrl?: string; share?: boolean; encryptionReady?: boolean; providers?: ProviderStatus[] };
++
++async function call<T>(method: "GET" | "PUT" | "DELETE" | "POST", body?: unknown, path = "/api/assistant"): Promise<T> {
++  const headers = await authHeaders();
++  const response = await fetch(path, { method, headers: body ? { ...headers, "Content-Type": "application/json" } : headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
++  const result = await response.json().catch(() => ({}));
++  if (!response.ok) throw new Error(result.error || "Could not update the assistant.");
++  return result as T;
++}
+ 
+ export default function AssistantSettings({ connected, say }: { connected: boolean; say: (message: string) => void }) {
+   const [status, setStatus] = useState<Status | null>(null);
++  const [selected, setSelected] = useState<ProviderId>("openai");
+   const [key, setKey] = useState("");
+-  const [model, setModel] = useState("gpt-4o-mini");
++  const [model, setModel] = useState(providerById("openai").defaultModel);
++  const [baseUrl, setBaseUrl] = useState("");
+   const [share, setShare] = useState(true);
++  const [models, setModels] = useState<string[]>([]);
+   const [busy, setBusy] = useState(false);
++  const [loadingModels, setLoadingModels] = useState(false);
++  // The provider buttons stay disabled until the saved status has arrived, so a late reply can never undo a click.
++  const [loaded, setLoaded] = useState(false);
+ 
+-  async function call(method: "GET" | "PUT" | "DELETE", body?: unknown) {
+-    const headers = await authHeaders();
+-    const response = await fetch("/api/assistant", { method, headers: body ? { ...headers, "Content-Type": "application/json" } : headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+-    const result = await response.json();
+-    if (!response.ok) throw new Error(result.error || "Could not update the assistant.");
+-    return result as Status;
++  const savedFor = (id: ProviderId, s: Status | null = status) => s?.providers?.find(p => p.id === id && p.saved);
++  function show(id: ProviderId, s: Status | null) {
++    const saved = savedFor(id, s);
++    setSelected(id);
++    setModel(saved?.model || providerById(id).defaultModel);
++    setBaseUrl(saved?.baseUrl || "");
++    setKey("");
++    setModels([]);
+   }
++  function apply(result: Status, keepSelection = false) {
++    setStatus(result);
++    setShare(result.share !== false);
++    show(keepSelection ? selected : result.provider || "openai", result);
++  }
++
+   useEffect(() => {
+     if (!connected) return;
+     let active = true;
+-    call("GET").then(result => { if (!active) return; setStatus(result); setModel(result.model || "gpt-4o-mini"); setShare(result.share !== false); }).catch(() => undefined);
++    call<Status>("GET").then(result => { if (active) apply(result); }).catch(() => undefined).finally(() => { if (active) setLoaded(true); });
+     return () => { active = false; };
++    // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [connected]);
+ 
+-  async function save(removeKey = false) {
++  async function save() {
++    const preset = providerById(selected);
+     if (!connected) return say("Sign in to save an API key securely.");
+-    if (!removeKey && !status?.configured && !key.trim()) return say("Enter your OpenAI API key first.");
++    if (!savedFor(selected) && !key.trim()) return say(`Enter your ${preset.label} API key first.`);
++    if (selected === "custom" && !baseUrl.trim() && !savedFor("custom")) return say("Enter the base URL of your provider.");
+     setBusy(true);
+     try {
+-      const result = removeKey ? await call("DELETE") : await call("PUT", { apiKey: key, model, share });
+-      setStatus(current => ({ ...(current ?? { configured: false }), ...result, unreadable: false }));
+-      if (!removeKey) { setModel(result.model || model); setShare(result.share !== false); }
+-      setKey("");
++      const typed = !!key.trim();
++      const result = await call<Status>("PUT", { provider: selected, apiKey: key, model, share, ...(selected === "custom" ? { baseUrl } : {}) });
++      apply(result, true);
+       window.dispatchEvent(new Event("assistant-config-changed"));
+-      say(removeKey ? "OpenAI key removed." : key.trim() ? "OpenAI key verified, encrypted and saved." : "Assistant settings saved.");
++      say(typed ? `${preset.label} key verified, encrypted and saved. The assistant now uses ${preset.label}.` : `The assistant now uses ${preset.label} · ${result.model}.`);
+     } catch (error) { say(error instanceof Error ? error.message : "Could not update the assistant."); }
+     finally { setBusy(false); }
+   }
+ 
++  async function remove() {
++    setBusy(true);
++    try {
++      const result = await call<Status>("DELETE", { provider: selected });
++      apply(result, true);
++      window.dispatchEvent(new Event("assistant-config-changed"));
++      say(`${providerById(selected).label} key removed.`);
++    } catch (error) { say(error instanceof Error ? error.message : "Could not remove the key."); }
++    finally { setBusy(false); }
++  }
++
++  async function loadModels() {
++    if (!savedFor(selected) && !key.trim() && selected !== "openrouter") return say(`Enter your ${providerById(selected).label} API key first, then load the models.`);
++    setLoadingModels(true);
++    try {
++      const result = await call<{ models: string[] }>("POST", { provider: selected, apiKey: key || undefined, ...(selected === "custom" ? { baseUrl } : {}) }, "/api/assistant/models");
++      setModels(result.models);
++      say(result.models.length ? `${result.models.length} models loaded. Pick one from the Model box.` : "The provider did not list any models. You can still type a model name.");
++    } catch (error) { say(error instanceof Error ? error.message : "Could not load the models."); }
++    finally { setLoadingModels(false); }
++  }
++
++  const preset = providerById(selected);
++  const saved = savedFor(selected);
++  const inUse = status?.provider === selected && !!status?.configured;
+   const active = !!status?.configured && !status.unreadable;
++  const options = models.length ? models : preset.models;
++
+   return <section className="panel settings-panel" id="assistant-settings">
+-    <div className="settings-heading"><span className="settings-icon violet"><Bot size={21} /></span><div><h2>AI assistant (ChatGPT)</h2><p>Use your own OpenAI key to ask about your money and the app from Home.</p></div></div>
+-    {!connected ? <p className="nf-note" style={{ marginTop: 12 }}>Sign in to your workspace to connect an OpenAI key. It is stored encrypted in your private Supabase workspace.</p> : <div className="provider-key" style={{ marginTop: 12 }}>
+-      <div className="provider-key-head"><div><strong>OpenAI API key</strong><small>Create one at platform.openai.com/api-keys. It is checked with OpenAI, then encrypted on the server and never sent back to the browser.</small></div><span className={active ? "key-status active" : "key-status"}>{status?.unreadable ? "Re-enter key" : active ? `Encrypted key saved${status?.hint ? ` · ${status.hint}` : ""}` : "Key needed"}</span></div>
+-      {status && status.encryptionReady === false && <p className="ai-error" role="alert">API_KEY_ENCRYPTION_SECRET is not set (or is shorter than 24 characters) on this deployment, so keys cannot be saved yet.</p>}
+-      <div className="provider-key-form"><input type="password" autoComplete="off" spellCheck={false} placeholder={active ? "Enter a new key to replace the saved key" : "sk-…"} value={key} onChange={e => setKey(e.target.value)} /></div>
+-      <div className="form-row" style={{ marginTop: 10 }}><label className="form-field"><span>Model</span><input list="assistant-models" value={model} onChange={e => setModel(e.target.value)} /><datalist id="assistant-models">{MODELS.map(m => <option key={m} value={m} />)}</datalist></label></div>
+-      <div className="settings-field"><div><strong>Let the assistant see my finances</strong><small>When you ask a question, a summary of your balances, jars, budgets, goals, chits and recent transactions is sent to OpenAI. Turn off for general answers only.</small></div><button className={`toggle ${share ? "toggled" : ""}`} aria-label="Let the assistant see my finances" aria-pressed={share} onClick={() => setShare(!share)}><span /></button></div>
+-      <div className="ai-keyrow"><button className="primary-btn" disabled={busy} onClick={() => void save()}>{busy ? "Checking with OpenAI…" : key.trim() ? "Verify & save key" : "Save settings"}</button>{active && <button className="outline-btn" disabled={busy} onClick={() => { if (window.confirm("Remove the saved OpenAI key? The chat stops working until you add one again.")) void save(true); }}>Remove key</button>}</div>
++    <div className="settings-heading"><span className="settings-icon violet"><Bot size={21} /></span><div><h2>AI assistant</h2><p>Use your own API key from OpenAI, OpenRouter, Google AI Studio or any other provider to ask about your money and the app from Home.</p></div></div>
++    {!connected ? <p className="nf-note" style={{ marginTop: 12 }}>Sign in to your workspace to connect an API key. It is stored encrypted in your private Supabase workspace.</p> : <div style={{ marginTop: 12 }}>
++      <p className="nf-note">{!loaded ? "Loading your saved keys…" : active ? <>Answering with <strong>{status?.providerLabel}</strong> · {status?.model}. Saved keys for other providers stay available; pick one below and save to switch.</> : "Not set up yet. Choose a provider, paste its API key and save."}</p>
++      <div className="ai-providers" role="radiogroup" aria-label="AI provider">{PROVIDERS.map(p => { const s = savedFor(p.id); const using = status?.provider === p.id && !!status?.configured; return <button key={p.id} type="button" role="radio" aria-checked={selected === p.id} disabled={!loaded} className={`ai-pchip ${selected === p.id ? "on" : ""}`} onClick={() => show(p.id, status)}><span>{p.label}</span>{using ? <em>In use</em> : s ? <em className="saved">Key saved</em> : null}</button>; })}</div>
++      <div className="provider-key">
++        <div className="provider-key-head"><div><strong>{preset.label}</strong><small>{preset.hint}{preset.keyUrl && <> <a href={preset.keyUrl} target="_blank" rel="noopener noreferrer">Get an API key ↗</a></>}</small></div><span className={saved && !saved.unreadable ? "key-status active" : "key-status"}>{saved?.unreadable ? "Re-enter key" : saved ? `Encrypted key saved${saved.hint ? ` · ${saved.hint}` : ""}` : "Key needed"}</span></div>
++        {status && status.encryptionReady === false && <p className="ai-error" role="alert">API_KEY_ENCRYPTION_SECRET is not set (or is shorter than 24 characters) on this deployment, so keys cannot be saved yet.</p>}
++        <div className="provider-key-form"><input type="password" autoComplete="off" spellCheck={false} aria-label={`${preset.label} API key`} placeholder={saved ? "Enter a new key to replace the saved key" : selected === "custom" ? "API key for your provider" : `${preset.label} API key`} value={key} onChange={e => setKey(e.target.value)} /></div>
++        {selected === "custom" && <label className="form-field" style={{ marginTop: 10 }}><span>Base URL</span><input aria-label="Base URL" placeholder="https://api.example.com/v1" value={baseUrl} onChange={e => setBaseUrl(e.target.value)} /><small className="form-hint">The address that ends right before /chat/completions. It must be a public https address (not localhost or a private network).</small></label>}
++        <div className="ai-modelrow"><label className="form-field"><span>Model</span><input list="assistant-models" aria-label="Model" value={model} onChange={e => setModel(e.target.value)} placeholder={selected === "custom" ? "model name your provider uses" : preset.defaultModel} /><datalist id="assistant-models">{options.map(m => <option key={m} value={m} />)}</datalist></label><button type="button" className="outline-btn" disabled={loadingModels || busy || !loaded} onClick={() => void loadModels()}>{loadingModels ? "Loading…" : "Load models"}</button></div>
++        {models.length > 0 && <small className="form-hint">{models.length} models available from {preset.label}. Click the Model box to choose.</small>}
++      </div>
++      <div className="settings-field"><div><strong>Let the assistant see my finances</strong><small>When you ask a question, a summary of your balances, jars, budgets, goals, chits and recent transactions is sent to the provider you chose. Turn off for general answers only.</small></div><button className={`toggle ${share ? "toggled" : ""}`} aria-label="Let the assistant see my finances" aria-pressed={share} onClick={() => setShare(!share)}><span /></button></div>
++      <div className="ai-keyrow"><button className="primary-btn" disabled={busy || !loaded} onClick={() => void save()}>{busy ? "Checking with the provider…" : key.trim() ? `Verify & save · use ${preset.label}` : inUse ? "Save settings" : saved ? `Use ${preset.label}` : "Verify & save"}</button>{saved && <button className="outline-btn" disabled={busy} onClick={() => { if (window.confirm(`Remove the saved ${preset.label} key?${inUse ? " The chat stops working until you add a key again (or switch to another saved provider)." : ""}`)) void remove(); }}>Remove key</button>}</div>
+     </div>}
+   </section>;
+ }
+diff --git a/src/app/new-features.css b/src/app/new-features.css
+index 673d917..5ef2033 100644
+--- a/src/app/new-features.css
++++ b/src/app/new-features.css
+@@ -90,3 +90,14 @@
+ .ai-badge.ok{background:#27b48f22;color:#1f9a79}
+ .ai-keyrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+ @media(max-width:720px){.nf-grid2,.nf-grid3,.ci-cards{grid-template-columns:1fr}.ci-facts{grid-template-columns:repeat(2,1fr)}.nf-swap{grid-template-columns:1fr}.nf-swap>button{width:100%}.ai-panel{padding:16px}}
++/* AI provider picker */
++.ai-providers{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
++.ai-pchip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:20px;padding:7px 13px;font-size:12.5px;font-weight:700}
++.ai-pchip:hover{border-color:var(--purple)}
++.ai-pchip.on{border-color:var(--purple);background:#7466eb1a;color:var(--purple)}
++.ai-pchip em{font-style:normal;font-size:10px;font-weight:800;border-radius:20px;padding:2px 7px;background:#7466eb26;color:var(--purple)}
++.ai-pchip em.saved{background:#27b48f22;color:#1f9a79}
++.ai-modelrow{display:flex;gap:10px;align-items:flex-end;margin-top:10px}
++.ai-modelrow .form-field{flex:1;min-width:0}
++.provider-key-head small a{color:var(--purple);font-weight:700;margin-left:4px}
++@media(max-width:720px){.ai-modelrow{flex-direction:column;align-items:stretch}}
+diff --git a/src/lib/ai-providers.ts b/src/lib/ai-providers.ts
+new file mode 100644
+index 0000000..4fe6572
+--- /dev/null
++++ b/src/lib/ai-providers.ts
+@@ -0,0 +1,72 @@
++/**
++ * The AI providers the assistant can use. Shared by the browser (labels, links, suggestions) and the server (endpoints).
++ * Every provider is spoken to through the OpenAI-style "chat completions" API, which all of these offer.
++ * Model names change often, so the defaults and suggestions below are only starting points: the Settings screen can
++ * load each provider's real model list, and saving a key checks the model name against that list.
++ */
++export type ProviderId = "openai" | "openrouter" | "gemini" | "groq" | "mistral" | "deepseek" | "xai" | "together" | "anthropic" | "custom";
++
++export type ProviderPreset = {
++  id: ProviderId;
++  label: string;
++  /** Base URL of the OpenAI-compatible API ("" for a custom provider, where the user supplies it). */
++  baseUrl: string;
++  keyUrl: string;
++  /** Prefix every key of this provider starts with ("" when keys have no reliable prefix). */
++  keyPrefix: string;
++  defaultModel: string;
++  models: string[];
++  hint: string;
++  /** When true, a model that is missing from the provider's own model list is rejected at save time. */
++  listIsAuthoritative: boolean;
++};
++
++export const PROVIDERS: ProviderPreset[] = [
++  { id: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1", keyUrl: "https://platform.openai.com/api-keys", keyPrefix: "", defaultModel: "gpt-4o-mini", models: ["gpt-4o-mini", "gpt-4.1-mini", "gpt-4o", "gpt-4.1"], hint: "The ChatGPT API. Pay-as-you-go credit on platform.openai.com.", listIsAuthoritative: true },
++  { id: "openrouter", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", keyUrl: "https://openrouter.ai/keys", keyPrefix: "sk-or-", defaultModel: "openai/gpt-4o-mini", models: ["openai/gpt-4o-mini", "google/gemini-3.8-flash", "meta-llama/llama-3.3-70b-instruct", "deepseek/deepseek-chat", "openrouter/auto"], hint: "One key for hundreds of models from many labs, including free ones (names ending in :free). Keys start with sk-or-.", listIsAuthoritative: true },
++  { id: "gemini", label: "Google AI Studio (Gemini)", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", keyUrl: "https://aistudio.google.com/apikey", keyPrefix: "AIza", defaultModel: "gemini-3.8-flash", models: ["gemini-3.8-flash", "gemini-3.7-flash"], hint: "Gemini models with a free tier. Create the key in Google AI Studio; keys start with AIza.", listIsAuthoritative: true },
++  { id: "groq", label: "Groq", baseUrl: "https://api.groq.com/openai/v1", keyUrl: "https://console.groq.com/keys", keyPrefix: "gsk_", defaultModel: "llama-3.3-70b-versatile", models: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"], hint: "Very fast open models with a free tier. Keys start with gsk_.", listIsAuthoritative: true },
++  { id: "mistral", label: "Mistral", baseUrl: "https://api.mistral.ai/v1", keyUrl: "https://console.mistral.ai/api-keys", keyPrefix: "", defaultModel: "mistral-small-latest", models: ["mistral-small-latest", "mistral-medium-latest", "mistral-large-latest"], hint: "Mistral's own models, hosted in Europe.", listIsAuthoritative: true },
++  { id: "deepseek", label: "DeepSeek", baseUrl: "https://api.deepseek.com", keyUrl: "https://platform.deepseek.com/api_keys", keyPrefix: "", defaultModel: "deepseek-chat", models: ["deepseek-chat", "deepseek-reasoner"], hint: "Low-cost general and reasoning models.", listIsAuthoritative: true },
++  { id: "xai", label: "xAI (Grok)", baseUrl: "https://api.x.ai/v1", keyUrl: "https://console.x.ai", keyPrefix: "xai-", defaultModel: "grok-4.3", models: ["grok-4.3", "grok-4.20"], hint: "Grok models. Keys start with xai-.", listIsAuthoritative: true },
++  { id: "together", label: "Together AI", baseUrl: "https://api.together.xyz/v1", keyUrl: "https://api.together.ai/settings/api-keys", keyPrefix: "", defaultModel: "meta-llama/Llama-3.3-70B-Instruct-Turbo", models: ["meta-llama/Llama-3.3-70B-Instruct-Turbo"], hint: "Many open-source models behind one key.", listIsAuthoritative: true },
++  { id: "anthropic", label: "Anthropic (Claude)", baseUrl: "https://api.anthropic.com/v1", keyUrl: "https://console.anthropic.com/settings/keys", keyPrefix: "sk-ant-", defaultModel: "claude-haiku-5-5", models: ["claude-haiku-5-5"], hint: "Claude through Anthropic's OpenAI-compatible layer. Keys start with sk-ant-.", listIsAuthoritative: true },
++  { id: "custom", label: "Custom (OpenAI-compatible)", baseUrl: "", keyUrl: "", keyPrefix: "", defaultModel: "", models: [], hint: "Any service that speaks the OpenAI chat-completions API (Fireworks, Cerebras, Perplexity, a company gateway, …). It must be reachable over public https.", listIsAuthoritative: false },
++];
++
++export const PROVIDER_IDS = PROVIDERS.map(p => p.id);
++export const isProviderId = (value: unknown): value is ProviderId => typeof value === "string" && (PROVIDER_IDS as string[]).includes(value);
++export const providerById = (id: ProviderId): ProviderPreset => PROVIDERS.find(p => p.id === id) ?? PROVIDERS[0];
++
++/** Row name in `user_api_keys`. OpenAI keeps its original name so keys saved by earlier versions are still found. */
++export const rowName = (id: ProviderId) => (id === "openai" ? "openai" : `ai:${id}`);
++/** Row that records which provider is in use and whether data is shared. */
++export const ACTIVE_ROW = "ai:active";
++
++/** Models are sometimes listed as "models/gemini-…" and sometimes as "gemini-…". */
++export const normalizeModelId = (id: string) => id.replace(/^models\//, "");
++
++/** Which provider a key obviously belongs to, going by its prefix. */
++export function detectKeyOwner(key: string): ProviderId | null {
++  if (key.startsWith("sk-or-")) return "openrouter";
++  if (key.startsWith("sk-ant-")) return "anthropic";
++  if (key.startsWith("gsk_")) return "groq";
++  if (key.startsWith("AIza")) return "gemini";
++  if (key.startsWith("xai-")) return "xai";
++  return null;
++}
++
++/** Catches the commonest mistake before any network call: a key pasted under the wrong provider. */
++export function keyMismatchMessage(selected: ProviderId, key: string, opts: { skipPrefix?: boolean } = {}): string | null {
++  if (selected === "custom") return null;
++  const owner = detectKeyOwner(key);
++  const preset = providerById(selected);
++  if (owner && owner !== selected) {
++    const other = providerById(owner).label;
++    return `That looks like a key for ${other}, but ${preset.label} is selected. Choose ${other} in the provider list, or paste the right key.`;
++  }
++  if (!opts.skipPrefix && preset.keyPrefix && ["openrouter", "gemini", "groq", "xai", "anthropic"].includes(selected) && !key.startsWith(preset.keyPrefix)) {
++    return `${preset.label} keys start with ${preset.keyPrefix}. Check that you copied the right key.`;
++  }
++  return null;
++}
+diff --git a/src/lib/assistant-context.ts b/src/lib/assistant-context.ts
+index 6a939c7..a17f9d4 100644
+--- a/src/lib/assistant-context.ts
++++ b/src/lib/assistant-context.ts
+@@ -22,7 +22,7 @@ INVESTMENTS: gold, silver, mutual funds, stocks, crypto and more with manual or
+ CHIT FUNDS (Investments, asset type "Chit fund"): add monthly installments, record the payout, and use "Chit Intelligence" on a chit card to see which month to take an auction chit, profit/loss per month, reinvestment value, a walk-away bid and to record real auction results. The "Chit calculator" button works for a chit you have not joined.
+ RECURRING PAYMENTS: bills/subscriptions with reminders; "Mark paid" creates the expense. Nothing is paid automatically.
+ REPORTS: income/expense, spending by category, cash flow.
+-SETTINGS: account and cloud sync, notifications (push reminders), live price API keys, Excel import/export, display currency, dark mode, sidebar and mobile navigation order, and this AI assistant (OpenAI key, model, whether your numbers are shared).
++SETTINGS: account and cloud sync, notifications (push reminders), live price API keys, Excel import/export, display currency, dark mode, sidebar and mobile navigation order, and this AI assistant (choose a provider such as OpenAI, OpenRouter, Google AI Studio (Gemini), Groq, Mistral, DeepSeek, xAI, Together, Anthropic or any OpenAI-compatible service, paste its API key, pick a model, and choose whether your numbers are shared; keys for several providers can be saved and switched between).
+ 
+ RULES OF THE MODEL: loan principal, credit-card payments, transfers and investment purchases are not counted as income or spending. A jar's cash is a virtual allocation of money held in its mapped account. Free cash = jar cash minus budget and goal reservations.`;
+ 
+diff --git a/src/lib/assistant-errors.ts b/src/lib/assistant-errors.ts
+index 6584092..cb816f2 100644
+--- a/src/lib/assistant-errors.ts
++++ b/src/lib/assistant-errors.ts
+@@ -1,13 +1,62 @@
+-/** Turns an OpenAI error response into a sentence a person can act on. */
+-export function describeOpenAiError(status: number, body: unknown, model?: string) {
+-  const err = (body as { error?: { message?: string; code?: string; type?: string } } | null)?.error;
+-  const code = err?.code || err?.type || "";
+-  if (status === 401) return "OpenAI rejected the API key. Check that you pasted the whole key and that it has not been revoked.";
+-  if (status === 404 || code === "model_not_found") return `OpenAI does not offer the model “${model ?? "?"}” for this key. Pick another model in Settings → AI assistant.`;
+-  if (status === 403) return "This API key is not allowed to use that model or project. Check the key's permissions on platform.openai.com.";
+-  if (status === 429 && /quota|billing|credit/i.test(`${code} ${err?.message ?? ""}`)) return "Your OpenAI account has no credit left (insufficient quota). Add billing or credit on platform.openai.com and try again.";
+-  if (status === 429) return "OpenAI is rate-limiting this key right now. Wait a moment and try again.";
+-  if (status === 400 && /context|too long|maximum/i.test(err?.message ?? "")) return "That conversation is too long for the model. Clear the chat and ask again.";
+-  if (status >= 500) return "OpenAI is having problems right now. Try again in a minute.";
+-  return err?.message ? `OpenAI error: ${err.message.slice(0, 200)}` : `OpenAI returned an error (${status}).`;
++/** A failure whose message is safe and useful to show to the user, with the HTTP status to answer with. */
++export class ApiError extends Error {
++  constructor(message: string, readonly status = 400) {
++    super(message);
++  }
++}
++
++export type ErrorInfo = { message: string; code: string };
++const str = (value: unknown) => (typeof value === "string" ? value : typeof value === "number" ? String(value) : "");
++
++/**
++ * Pulls a message and code out of the error bodies the different providers send:
++ *   OpenAI/Groq/Together/DeepSeek  {"error":{"message","type","code"}}
++ *   OpenRouter                     {"error":{"message","code":401}}
++ *   Gemini                         [{"error":{"code":400,"message","status":"INVALID_ARGUMENT"}}]
++ *   xAI                            {"code":"invalid-argument","error":"Incorrect API key …"}
++ *   Mistral                        {"detail":"Invalid API Key"}
++ *   Cerebras                       {"message":"Wrong API Key","code":"wrong_api_key"}
++ *   Anthropic                      {"type":"error","error":{"type":"authentication_error","message"}}
++ */
++export function extractErrorInfo(body: unknown): ErrorInfo {
++  const first = Array.isArray(body) ? body[0] : body;
++  const o = (first && typeof first === "object" ? first : {}) as Record<string, unknown>;
++  const err = o.error;
++  let message = "";
++  let code = "";
++  if (typeof err === "string") message = err;
++  else if (err && typeof err === "object") {
++    const e = err as Record<string, unknown>;
++    message = str(e.message);
++    code = str(e.code) || str(e.type) || str(e.status);
++  }
++  if (!message) {
++    const detail = o.detail;
++    message = str(o.message) || (typeof detail === "string" ? detail : Array.isArray(detail) ? str((detail[0] as Record<string, unknown> | undefined)?.msg) : "");
++  }
++  if (!code) code = str(o.code) || str(o.type);
++  return { message: message.slice(0, 300), code };
++}
++
++const BAD_KEY = /(valid|invalid|incorrect|wrong|bad|missing)[\s_-]{0,3}api[\s_-]?key|api[\s_-]?key[\s_-]{0,12}(not valid|invalid|incorrect|expired)|invalid_api_key|wrong_api_key|authentication|unauthori[sz]ed/i;
++
++/** Providers disagree on how to say "bad key": 401 mostly, but Gemini and xAI answer 400. */
++export function isBadKey(status: number, info: ErrorInfo) {
++  return status === 401 || ((status === 400 || status === 403) && BAD_KEY.test(`${info.code} ${info.message}`));
++}
++
++export function describeProviderError(label: string, status: number, body: unknown, model?: string, custom = false): string {
++  const info = extractErrorInfo(body);
++  const text = `${info.code} ${info.message}`;
++  if (isBadKey(status, info)) return `${label} rejected the API key. Check that you pasted the whole key for ${label} and that it has not been revoked.`;
++  if (status === 402) return `${label} says this account has no credit left. Add credit (or choose a free model) and try again.`;
++  if (status === 403) return `This ${label} key is not allowed to use that model or project. Check the key's permissions with ${label}.`;
++  if (status === 429 && /quota|billing|credit|resource_exhausted/i.test(text)) return `Your ${label} account is out of quota or credit (or hit a free-tier limit). Wait a minute and try again, or add credit / check the plan and billing with ${label}.`;
++  if (status === 429) return `${label} is rate-limiting this key right now. Wait a moment and try again.`;
++  if (status === 404 || /model[^.]{0,40}(not found|does not exist|not supported|unknown|unavailable)|no endpoints found|not_found/i.test(text)) {
++    return `${label} could not find the model “${model ?? "?"}”. Pick another model in Settings → AI assistant (use “Load models” to see what is available)${custom ? ", and check the base URL" : ""}.`;
++  }
++  if (status === 400 && /context|too long|maximum|token limit/i.test(text)) return "That conversation is too long for the model. Clear the chat and ask again.";
++  if (status >= 500) return `${label} is having problems right now. Try again in a minute.`;
++  return info.message ? `${label} error: ${info.message.slice(0, 200)}` : `${label} returned an error (${status}).`;
+ }
+diff --git a/src/lib/assistant-http.ts b/src/lib/assistant-http.ts
+new file mode 100644
+index 0000000..e54105f
+--- /dev/null
++++ b/src/lib/assistant-http.ts
+@@ -0,0 +1,189 @@
++import "server-only";
++import dns from "node:dns";
++import http from "node:http";
++import https from "node:https";
++import net from "node:net";
++import { Readable } from "node:stream";
++
++/**
++ * Safe outbound HTTP for user-supplied ("custom") AI endpoints.
++ *
++ * A user can type any base URL, and the server then calls it. Without protection that would let a signed-in user make
++ * the server probe internal addresses (cloud metadata, databases, other services). So custom endpoints must be public
++ * https hosts; the address is checked again at connect time (which also defeats DNS tricks); redirects are refused.
++ * Built-in providers use fixed, trusted URLs and do not go through here.
++ */
++export class BlockedUrlError extends Error {}
++
++/** Self-hosted / local development only. Never honoured on Vercel. */
++export const allowPrivateHosts = (env: NodeJS.ProcessEnv = process.env) => env.ASSISTANT_ALLOW_PRIVATE_HOSTS === "true" && !env.VERCEL;
++
++/* ---------- addresses ---------- */
++
++function ipv4Bytes(ip: string): number[] | null {
++  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
++  if (!m) return null;
++  const bytes = m.slice(1).map(Number);
++  return bytes.every(n => n <= 255) ? bytes : null;
++}
++
++function isPrivateV4(b: number[]) {
++  const [a, c, d] = b;
++  return a === 0 || a === 10 || a === 127 || (a === 100 && c >= 64 && c <= 127) || (a === 169 && c === 254) || (a === 172 && c >= 16 && c <= 31) || (a === 192 && c === 0 && d <= 2) || (a === 192 && c === 168) || (a === 198 && (c === 18 || c === 19)) || (a === 198 && c === 51 && d === 100) || (a === 203 && c === 0 && d === 113) || a >= 224;
++}
++
++function ipv6Bytes(input: string): number[] | null {
++  let s = input.split("%")[0].toLowerCase();
++  const dotted = /(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/.exec(s);
++  if (dotted) {
++    const v4 = ipv4Bytes(dotted[1]);
++    if (!v4) return null;
++    s = `${s.slice(0, -dotted[1].length)}${((v4[0] << 8) | v4[1]).toString(16)}:${((v4[2] << 8) | v4[3]).toString(16)}`;
++  }
++  const halves = s.split("::");
++  if (halves.length > 2) return null;
++  const head = halves[0] ? halves[0].split(":") : [];
++  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
++  let groups: string[];
++  if (halves.length === 2) {
++    const missing = 8 - head.length - tail.length;
++    if (missing < 1) return null;
++    groups = [...head, ...Array<string>(missing).fill("0"), ...tail];
++  } else groups = head;
++  if (groups.length !== 8) return null;
++  const bytes: number[] = [];
++  for (const g of groups) {
++    if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
++    const n = parseInt(g, 16);
++    bytes.push(n >> 8, n & 255);
++  }
++  return bytes;
++}
++
++/** True for loopback, private, link-local, carrier-grade NAT, multicast, reserved and unparseable addresses. */
++export function isPrivateAddress(ip: string): boolean {
++  const clean = ip.replace(/^\[|\]$/g, "");
++  const v4 = ipv4Bytes(clean);
++  if (v4) return isPrivateV4(v4);
++  const b = ipv6Bytes(clean);
++  if (!b) return true;
++  const zeros = (from: number, to: number) => b.slice(from, to).every(x => x === 0);
++  if (zeros(0, 15) && b[15] <= 1) return true; // :: and ::1
++  if (zeros(0, 10) && b[10] === 0xff && b[11] === 0xff) return isPrivateV4(b.slice(12)); // ::ffff:a.b.c.d
++  if (zeros(0, 12)) return isPrivateV4(b.slice(12)); // ::a.b.c.d
++  if (b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b && zeros(4, 12)) return isPrivateV4(b.slice(12)); // NAT64
++  if (b[0] === 0x20 && b[1] === 0x02) return isPrivateV4(b.slice(2, 6)); // 6to4
++  if (b[0] === 0x20 && b[1] === 0x01 && (b[2] === 0x00 || (b[2] === 0x0d && b[3] === 0xb8))) return true; // Teredo, documentation
++  if ((b[0] & 0xfe) === 0xfc) return true; // unique local fc00::/7
++  if (b[0] === 0xfe && (b[1] & 0xc0) >= 0x80) return true; // link-local fe80::/10 and site-local fec0::/10
++  if (b[0] === 0xff) return true; // multicast
++  if (b[0] === 0x01 && b[1] === 0x00 && zeros(2, 8)) return true; // discard 100::/64
++  return false;
++}
++
++function blockedHostReason(host: string): string | null {
++  const h = host.toLowerCase().replace(/\.$/, "");
++  if (net.isIP(h)) return isPrivateAddress(h) ? "That address is private or internal. Use the provider's public https address." : null;
++  if (h === "localhost" || /\.(localhost|local|internal|lan|home|home\.arpa|intranet|corp|private)$/.test(h)) return "That host name is local or internal. Use the provider's public https address.";
++  if (!h.includes(".")) return "Enter a full host name such as api.example.com.";
++  return null;
++}
++
++/** Validates and normalises a custom provider base URL. Throws BlockedUrlError with a message fit for the user. */
++export function validateBaseUrl(raw: string, allowPrivate = false): string {
++  const text = raw.trim();
++  if (!text || text.length > 200 || /\s/.test(text)) throw new BlockedUrlError("Enter the provider's base URL, for example https://api.example.com/v1.");
++  let url: URL;
++  try {
++    url = new URL(text);
++  } catch {
++    throw new BlockedUrlError("That is not a valid URL. Use a full address such as https://api.example.com/v1.");
++  }
++  if (url.protocol !== "https:" && !(allowPrivate && url.protocol === "http:")) throw new BlockedUrlError("The base URL must start with https://.");
++  if (url.username || url.password) throw new BlockedUrlError("Remove the user name and password from the URL. Put the key in the API key field.");
++  if (url.search || url.hash) throw new BlockedUrlError("Remove the ? and # parts from the base URL.");
++  if (!allowPrivate) {
++    const why = blockedHostReason(url.hostname.replace(/^\[|\]$/g, ""));
++    if (why) throw new BlockedUrlError(why);
++  }
++  return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
++}
++
++/** A DNS lookup that refuses to connect to private addresses, evaluated at connect time. */
++export function guardedLookup(allowPrivate: boolean, resolve: typeof dns.lookup = dns.lookup): net.LookupFunction {
++  return (hostname, options, callback) => {
++    resolve(hostname, { ...options, all: true }, (err, addresses) => {
++      if (err) return (callback as (e: Error | null) => void)(err);
++      const list = addresses as dns.LookupAddress[];
++      if (!allowPrivate && list.some(a => isPrivateAddress(a.address))) {
++        return (callback as (e: Error | null) => void)(new BlockedUrlError("That host resolves to a private or internal address, which is not allowed."));
++      }
++      if (options.all) (callback as (e: null, a: dns.LookupAddress[]) => void)(null, list);
++      else (callback as (e: null, a: string, f: number) => void)(null, list[0].address, list[0].family);
++    });
++  };
++}
++
++/* ---------- request ---------- */
++
++export type SafeInit = { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal };
++
++export function safeFetch(rawUrl: string, init: SafeInit = {}, allowPrivate = allowPrivateHosts()): Promise<Response> {
++  return new Promise<Response>((resolve, reject) => {
++    let url: URL;
++    try {
++      url = new URL(rawUrl);
++    } catch {
++      return reject(new BlockedUrlError("That is not a valid URL."));
++    }
++    const secure = url.protocol === "https:";
++    if (!secure && !(allowPrivate && url.protocol === "http:")) return reject(new BlockedUrlError("The base URL must start with https://."));
++    const host = url.hostname.replace(/^\[|\]$/g, "");
++    if (!allowPrivate) {
++      const why = blockedHostReason(host);
++      if (why) return reject(new BlockedUrlError(why));
++    }
++    const signal = init.signal ?? AbortSignal.timeout(60_000);
++    if (signal.aborted) return reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
++    const body = init.body;
++    const headers: Record<string, string | number> = { ...init.headers, "accept-encoding": "identity" };
++    if (body !== undefined) headers["content-length"] = Buffer.byteLength(body);
++    const req = (secure ? https : http).request(
++      { protocol: url.protocol, hostname: host, port: url.port || undefined, path: `${url.pathname}${url.search}`, method: init.method ?? "GET", headers, agent: false, lookup: net.isIP(host) ? undefined : guardedLookup(allowPrivate) },
++      res => {
++        const status = res.statusCode ?? 502;
++        if (status >= 300 && status < 400) {
++          res.resume();
++          return reject(new BlockedUrlError("The endpoint redirected the request. Use its final address as the base URL."));
++        }
++        const out = new Headers();
++        for (const [name, value] of Object.entries(res.headers)) {
++          if (Array.isArray(value)) value.forEach(v => out.append(name, v));
++          else if (value !== undefined) out.set(name, String(value));
++        }
++        if (status < 200 || status === 204 || status === 205 || status > 599) {
++          res.resume();
++          return resolve(new Response(null, { status: status > 599 || status < 200 ? 502 : status, headers: out }));
++        }
++        resolve(new Response(Readable.toWeb(res) as unknown as ReadableStream, { status, headers: out }));
++      },
++    );
++    const onAbort = () => req.destroy(Object.assign(new Error("aborted"), { name: "AbortError" }));
++    signal.addEventListener("abort", onAbort, { once: true });
++    req.on("close", () => signal.removeEventListener("abort", onAbort));
++    req.on("error", reject);
++    req.end(body);
++  });
++}
++
++/** Turns a network failure into a sentence a person can act on. */
++export function describeNetworkError(error: unknown, label: string): string {
++  if (error instanceof BlockedUrlError) return error.message;
++  const e = error as { name?: string; code?: string; cause?: { code?: string } } | null;
++  const code = e?.code ?? e?.cause?.code ?? "";
++  if (e?.name === "TimeoutError" || e?.name === "AbortError") return `${label} took too long to respond. Try again in a moment.`;
++  if (code === "ENOTFOUND" || code === "EAI_AGAIN") return `Could not find ${label}'s server. Check the base URL.`;
++  if (code === "ECONNREFUSED") return `${label}'s server refused the connection. Check the base URL and port.`;
++  if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|TLS_CERT/i.test(code)) return `Could not verify ${label}'s TLS certificate, so the connection was refused.`;
++  return `Could not reach ${label}. Check the connection and try again.`;
++}
+diff --git a/src/lib/assistant-limit.ts b/src/lib/assistant-limit.ts
+new file mode 100644
+index 0000000..0171ecb
+--- /dev/null
++++ b/src/lib/assistant-limit.ts
+@@ -0,0 +1,16 @@
++/** Best-effort, per-server-instance brake so a runaway loop cannot burn through someone's AI credit. */
++const buckets = new Map<string, number[]>();
++
++export function rateLimited(bucket: string, userId: string, max: number, windowMs = 300_000) {
++  const now = Date.now();
++  const key = `${bucket}:${userId}`;
++  if (buckets.size > 1000) for (const [k, hits] of buckets) if (!hits.some(t => now - t < windowMs)) buckets.delete(k);
++  const hits = (buckets.get(key) ?? []).filter(t => now - t < windowMs);
++  if (hits.length >= max) {
++    buckets.set(key, hits);
++    return true;
++  }
++  hits.push(now);
++  buckets.set(key, hits);
++  return false;
++}
+diff --git a/src/lib/assistant-provider.ts b/src/lib/assistant-provider.ts
+new file mode 100644
+index 0000000..67b0e53
+--- /dev/null
++++ b/src/lib/assistant-provider.ts
+@@ -0,0 +1,152 @@
++import "server-only";
++import { ApiError, describeProviderError, extractErrorInfo, isBadKey } from "./assistant-errors";
++import { allowPrivateHosts, BlockedUrlError, describeNetworkError, safeFetch, validateBaseUrl } from "./assistant-http";
++import { normalizeModelId, providerById, type ProviderId } from "./ai-providers";
++
++/** A provider, resolved to an address and credentials, ready to call. */
++export type Endpoint = { id: ProviderId; label: string; baseUrl: string; key: string; trusted: boolean; origin?: string };
++
++/**
++ * Built-in providers use their documented address. The owner can point one elsewhere (a proxy or gateway) with
++ * ASSISTANT_<PROVIDER>_BASE_URL, e.g. ASSISTANT_OPENROUTER_BASE_URL; OPENAI_BASE_URL still works for OpenAI.
++ */
++export function presetBaseUrl(id: ProviderId, env: NodeJS.ProcessEnv = process.env): string {
++  const override = id === "openai" ? env.OPENAI_BASE_URL : env[`ASSISTANT_${id.toUpperCase()}_BASE_URL`];
++  return (override?.trim() || providerById(id).baseUrl).replace(/\/+$/, "");
++}
++
++export function resolveEndpoint(id: ProviderId, entry: { key: string; baseUrl?: string }, origin?: string): Endpoint {
++  const preset = providerById(id);
++  if (id === "custom") {
++    try {
++      return { id, label: preset.label.split(" ")[0], baseUrl: validateBaseUrl(entry.baseUrl ?? "", allowPrivateHosts()), key: entry.key, trusted: false, origin };
++    } catch (e) {
++      throw new ApiError(e instanceof BlockedUrlError ? e.message : "The custom base URL is not valid.", 400);
++    }
++  }
++  return { id, label: preset.label, baseUrl: presetBaseUrl(id), key: entry.key, trusted: true, origin };
++}
++
++type Init = { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal };
++
++export function providerFetch(ep: Endpoint, path: string, init: Init = {}): Promise<Response> {
++  const headers: Record<string, string> = { ...(ep.key ? { Authorization: `Bearer ${ep.key}` } : {}) };
++  if (ep.id === "anthropic") Object.assign(headers, { "x-api-key": ep.key, "anthropic-version": "2023-06-01" });
++  if (ep.id === "openrouter") Object.assign(headers, { "X-Title": "dailywise", ...(ep.origin ? { "HTTP-Referer": ep.origin } : {}) });
++  Object.assign(headers, init.headers);
++  const url = `${ep.baseUrl}${path}`;
++  if (ep.trusted) return fetch(url, { method: init.method ?? "GET", headers, body: init.body, signal: init.signal, cache: "no-store" });
++  return safeFetch(url, { method: init.method, headers, body: init.body, signal: init.signal }, allowPrivateHosts());
++}
++
++async function readLimited(res: Response, max: number): Promise<string> {
++  if (!res.body) return "";
++  const reader = res.body.getReader();
++  const decoder = new TextDecoder();
++  let out = "";
++  let bytes = 0;
++  for (;;) {
++    const { done, value } = await reader.read();
++    if (done) break;
++    bytes += value.byteLength;
++    if (bytes > max) {
++      await reader.cancel().catch(() => undefined);
++      break;
++    }
++    out += decoder.decode(value, { stream: true });
++  }
++  return out + decoder.decode();
++}
++
++type Reply = { status: number; ok: boolean; body: unknown };
++
++async function callJson(ep: Endpoint, path: string, init: { method?: string; payload?: unknown } = {}, timeoutMs = 10_000): Promise<Reply> {
++  let res: Response;
++  try {
++    res = await providerFetch(ep, path, { method: init.method, headers: init.payload ? { "Content-Type": "application/json" } : undefined, body: init.payload ? JSON.stringify(init.payload) : undefined, signal: AbortSignal.timeout(timeoutMs) });
++  } catch (e) {
++    throw new ApiError(describeNetworkError(e, ep.label), 502);
++  }
++  let text = "";
++  try {
++    text = await readLimited(res, 5_000_000);
++  } catch (e) {
++    throw new ApiError(describeNetworkError(e, ep.label), 502);
++  }
++  let body: unknown = null;
++  try {
++    body = JSON.parse(text);
++  } catch {
++    /* not JSON */
++  }
++  return { status: res.status, ok: res.ok, body };
++}
++
++/** Understands the different shapes of "list models": {data:[{id}]}, a bare array, {models:[{name}]}, "models/…" ids. */
++export function parseModelIds(body: unknown): string[] | null {
++  const holder = body as { data?: unknown; models?: unknown } | null;
++  const list = Array.isArray(body) ? body : Array.isArray(holder?.data) ? holder.data : Array.isArray(holder?.models) ? holder.models : null;
++  if (!list) return null;
++  const ids = list
++    .map((m: unknown) => (typeof m === "string" ? m : typeof (m as { id?: unknown })?.id === "string" ? (m as { id: string }).id : typeof (m as { name?: unknown })?.name === "string" ? (m as { name: string }).name : ""))
++    .filter(Boolean)
++    .map(normalizeModelId);
++  return ids.length ? Array.from(new Set(ids)) : null;
++}
++
++export type ModelList = { ok: true; ids: string[] | null } | { ok: false; status: number; body: unknown };
++
++export async function listModelIds(ep: Endpoint): Promise<ModelList> {
++  const reply = await callJson(ep, "/models");
++  return reply.ok ? { ok: true, ids: parseModelIds(reply.body) } : { ok: false, status: reply.status, body: reply.body };
++}
++
++const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 1);
++function suggest(ids: string[], model: string, n = 5) {
++  const want = new Set(words(model));
++  return ids
++    .map(id => ({ id, score: words(id).filter(w => want.has(w)).length }))
++    .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
++    .slice(0, n)
++    .map(x => x.id);
++}
++
++const modelInList = (ids: string[], model: string, id: ProviderId) => {
++  const wanted = normalizeModelId(model);
++  // OpenRouter accepts routing suffixes (":nitro", ":online", ":floor") that are not listed as separate models.
++  return ids.includes(wanted) || (id === "openrouter" && ids.includes(wanted.split(":")[0]));
++};
++
++/**
++ * Confirms the key works and the model exists before anything is saved. Costs nothing in the usual case (it only lists
++ * models); a one-line chat is sent only when the provider has no usable model list.
++ */
++export async function verifyProvider(ep: Endpoint, model: string): Promise<void> {
++  const preset = providerById(ep.id);
++  const custom = ep.id === "custom";
++  const badKey = () => new ApiError(`${ep.label} rejected the API key. Check that you pasted the whole key for ${ep.label} and that it has not been revoked.`, 400);
++
++  if (ep.id === "openrouter") {
++    // OpenRouter's model list is public, so it cannot prove the key is valid. This endpoint can.
++    const who = await callJson(ep, "/key");
++    if (who.status === 401 || who.status === 403) throw badKey();
++  }
++
++  const list = await callJson(ep, "/models");
++  if (list.ok) {
++    const ids = parseModelIds(list.body);
++    if (ids) {
++      if (modelInList(ids, model, ep.id) || !preset.listIsAuthoritative) return;
++      throw new ApiError(`${ep.label} does not offer a model called “${model}”. Some available models: ${suggest(ids, model).join(", ")}. Use “Load models” to see them all.`, 400);
++    }
++  } else {
++    const info = extractErrorInfo(list.body);
++    if (isBadKey(list.status, info)) throw badKey();
++    if (list.status === 429 || list.status >= 500) return; // cannot tell; do not block saving on an outage
++  }
++
++  // No usable model list (for example a custom endpoint without /models): ask the model for one word instead.
++  const probe = await callJson(ep, "/chat/completions", { method: "POST", payload: { model, messages: [{ role: "user", content: "Reply with the single word OK." }] } }, 20_000);
++  if (probe.ok || probe.status === 429 || probe.status >= 500) return;
++  throw new ApiError(describeProviderError(ep.label, probe.status, probe.body, model, custom), 400);
++}
+diff --git a/src/lib/assistant-store.ts b/src/lib/assistant-store.ts
+index 1a990a1..b81a4b6 100644
+--- a/src/lib/assistant-store.ts
++++ b/src/lib/assistant-store.ts
+@@ -1,18 +1,23 @@
+ import "server-only";
+ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+-import { and, eq } from "drizzle-orm";
++import { and, eq, inArray } from "drizzle-orm";
+ import { db } from "@/db";
+ import { financeRecords, userApiKeys } from "@/db/schema";
+ import { blankData, entities, type Entity, type FinanceData } from "@/lib/finance";
++import { ACTIVE_ROW, PROVIDERS, providerById, rowName, isProviderId, type ProviderId } from "@/lib/ai-providers";
+ 
+ /**
+- * Per-user storage for the AI assistant. It reuses the existing `user_api_keys` table (provider = "openai") and the
+- * same AES-256-GCM scheme and API_KEY_ENCRYPTION_SECRET as the market-price keys, so no database change is needed.
+- * The encrypted value is a small JSON document { key, model, share }. Every query is scoped to the authenticated user.
++ * Per-user storage for the AI assistant. It reuses the existing `user_api_keys` table, so no database change is needed:
++ *   provider = "openai"        OpenAI key (the row name earlier versions used)   {key, model, share}
++ *   provider = "ai:<id>"       one row per other provider                        {key, model, baseUrl?}
++ *   provider = "ai:active"     which provider is in use + whether data is shared {active, share}
++ * Each value is encrypted with AES-256-GCM using API_KEY_ENCRYPTION_SECRET, exactly like the market-price keys.
++ * Every query is scoped to the authenticated user.
+  */
+-export const ASSISTANT_PROVIDER = "openai";
+ export const DEFAULT_MODEL = "gpt-4o-mini";
+-export type AssistantConfig = { key: string; model: string; share: boolean };
++export type Entry = { key: string; model: string; baseUrl?: string };
++export type EntryState = { entry: Entry } | { unreadable: true };
++export type AssistantState = { active: ProviderId | null; share: boolean; entries: Partial<Record<ProviderId, EntryState>> };
+ 
+ function encryptionKey() {
+   const secret = process.env.API_KEY_ENCRYPTION_SECRET;
+@@ -32,27 +37,83 @@ function decrypt(value: string) {
+   return Buffer.concat([decipher.update(Buffer.from(payload, "base64url")), decipher.final()]).toString("utf8");
+ }
+ 
+-export type StoredConfig = { config: AssistantConfig } | { unreadable: true } | null;
++const ROWS = [...PROVIDERS.map(p => rowName(p.id)), ACTIVE_ROW];
+ 
+-export async function readAssistantConfig(userId: string): Promise<StoredConfig> {
+-  const rows = await db.select().from(userApiKeys).where(and(eq(userApiKeys.userId, userId), eq(userApiKeys.provider, ASSISTANT_PROVIDER))).limit(1);
+-  if (!rows.length) return null;
+-  try {
+-    const parsed = JSON.parse(decrypt(rows[0].encryptedKey)) as Partial<AssistantConfig>;
+-    if (typeof parsed.key !== "string" || !parsed.key) return { unreadable: true };
+-    return { config: { key: parsed.key, model: typeof parsed.model === "string" && parsed.model ? parsed.model : DEFAULT_MODEL, share: parsed.share !== false } };
+-  } catch {
+-    return { unreadable: true };
++export async function readAssistantState(userId: string): Promise<AssistantState> {
++  const rows = await db.select().from(userApiKeys).where(and(eq(userApiKeys.userId, userId), inArray(userApiKeys.provider, ROWS)));
++  const entries: AssistantState["entries"] = {};
++  const updated: Partial<Record<ProviderId, number>> = {};
++  let legacyShare: boolean | undefined;
++  let pointer: { active?: unknown; share?: unknown } | null = null;
++  for (const row of rows) {
++    if (row.provider === ACTIVE_ROW) {
++      try {
++        pointer = JSON.parse(decrypt(row.encryptedKey));
++      } catch {
++        pointer = null;
++      }
++      continue;
++    }
++    const preset = PROVIDERS.find(p => rowName(p.id) === row.provider);
++    if (!preset) continue;
++    updated[preset.id] = row.updatedAt.getTime();
++    try {
++      const parsed = JSON.parse(decrypt(row.encryptedKey)) as { key?: unknown; model?: unknown; baseUrl?: unknown; share?: unknown };
++      if (typeof parsed.key !== "string" || !parsed.key) {
++        entries[preset.id] = { unreadable: true };
++        continue;
++      }
++      entries[preset.id] = { entry: { key: parsed.key, model: typeof parsed.model === "string" && parsed.model ? parsed.model : preset.defaultModel || DEFAULT_MODEL, ...(typeof parsed.baseUrl === "string" && parsed.baseUrl ? { baseUrl: parsed.baseUrl } : {}) } };
++      if (preset.id === "openai" && typeof parsed.share === "boolean") legacyShare = parsed.share;
++    } catch {
++      entries[preset.id] = { unreadable: true };
++    }
+   }
++  const saved = (Object.keys(entries) as ProviderId[]).sort((a, b) => (updated[b] ?? 0) - (updated[a] ?? 0));
++  const wanted = pointer && isProviderId(pointer.active) ? pointer.active : null;
++  const active = wanted && entries[wanted] ? wanted : entries.openai ? "openai" : (saved[0] ?? null);
++  const share = typeof pointer?.share === "boolean" ? pointer.share : (legacyShare ?? true);
++  return { active, share, entries };
+ }
+ 
+-export async function saveAssistantConfig(userId: string, config: AssistantConfig) {
+-  const encryptedKey = encrypt(JSON.stringify(config));
+-  await db.insert(userApiKeys).values({ userId, provider: ASSISTANT_PROVIDER, encryptedKey, updatedAt: new Date() }).onConflictDoUpdate({ target: [userApiKeys.userId, userApiKeys.provider], set: { encryptedKey, updatedAt: new Date() } });
++/** Saves one provider's key and makes it the one in use. */
++export async function saveEntry(userId: string, id: ProviderId, entry: Entry, share: boolean) {
++  const payload = id === "openai" ? { key: entry.key, model: entry.model, share } : { key: entry.key, model: entry.model, ...(entry.baseUrl ? { baseUrl: entry.baseUrl } : {}) };
++  const encryptedKey = encrypt(JSON.stringify(payload));
++  const pointerKey = encrypt(JSON.stringify({ active: id, share }));
++  const now = new Date();
++  await db.transaction(async tx => {
++    await tx.insert(userApiKeys).values({ userId, provider: rowName(id), encryptedKey, updatedAt: now }).onConflictDoUpdate({ target: [userApiKeys.userId, userApiKeys.provider], set: { encryptedKey, updatedAt: now } });
++    await tx.insert(userApiKeys).values({ userId, provider: ACTIVE_ROW, encryptedKey: pointerKey, updatedAt: now }).onConflictDoUpdate({ target: [userApiKeys.userId, userApiKeys.provider], set: { encryptedKey: pointerKey, updatedAt: now } });
++  });
+ }
+ 
+-export async function deleteAssistantConfig(userId: string) {
+-  await db.delete(userApiKeys).where(and(eq(userApiKeys.userId, userId), eq(userApiKeys.provider, ASSISTANT_PROVIDER)));
++/** Removes one provider's key; another saved provider (if any) takes over as the one in use. */
++export async function removeEntry(userId: string, id: ProviderId) {
++  await db.delete(userApiKeys).where(and(eq(userApiKeys.userId, userId), eq(userApiKeys.provider, rowName(id))));
++  const state = await readAssistantState(userId);
++  if (!state.active) {
++    await db.delete(userApiKeys).where(and(eq(userApiKeys.userId, userId), eq(userApiKeys.provider, ACTIVE_ROW)));
++    return;
++  }
++  const encryptedKey = encrypt(JSON.stringify({ active: state.active, share: state.share }));
++  await db.insert(userApiKeys).values({ userId, provider: ACTIVE_ROW, encryptedKey, updatedAt: new Date() }).onConflictDoUpdate({ target: [userApiKeys.userId, userApiKeys.provider], set: { encryptedKey, updatedAt: new Date() } });
++}
++
++export const keyHint = (key: string) => (key.length > 8 ? `${key.slice(0, 3)}…${key.slice(-4)}` : "••••");
++
++/** What the browser may know: which providers have a key, hints and settings, never a key. */
++export function publicStatus(state: AssistantState) {
++  const active = state.active;
++  const current = active ? state.entries[active] : undefined;
++  const providers = PROVIDERS.map(p => {
++    const s = state.entries[p.id];
++    return { id: p.id, label: p.label, saved: !!s, ...(s && "unreadable" in s ? { unreadable: true } : {}), ...(s && "entry" in s ? { hint: keyHint(s.entry.key), model: s.entry.model, ...(s.entry.baseUrl ? { baseUrl: s.entry.baseUrl } : {}) } : {}) };
++  });
++  const base = { configured: !!current, provider: active, providerLabel: active ? providerById(active).label : null, share: state.share, providers };
++  if (!current) return { ...base, model: DEFAULT_MODEL };
++  if ("unreadable" in current) return { ...base, unreadable: true, model: DEFAULT_MODEL };
++  return { ...base, hint: keyHint(current.entry.key), model: current.entry.model, ...(current.entry.baseUrl ? { baseUrl: current.entry.baseUrl } : {}) };
+ }
+ 
+ /** Read-only load of the signed-in user's records (unlike loadFinanceData it never seeds starter data). */
+@@ -62,5 +123,3 @@ export async function loadFinanceForAssistant(userId: string): Promise<FinanceDa
+   for (const row of rows) if (entities.includes(row.entity as Entity)) data[row.entity as Entity].push(row.payload);
+   return data;
+ }
+-
+-export const keyHint = (key: string) => (key.length > 8 ? `${key.slice(0, 3)}…${key.slice(-4)}` : "••••");
 -- 
 2.39.5
 

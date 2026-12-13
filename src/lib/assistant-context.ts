@@ -22,7 +22,7 @@ INVESTMENTS: gold, silver, mutual funds, stocks, crypto and more with manual or 
 CHIT FUNDS (Investments, asset type "Chit fund"): add monthly installments, record the payout, and use "Chit Intelligence" on a chit card to see which month to take an auction chit, profit/loss per month, reinvestment value, a walk-away bid and to record real auction results. The "Chit calculator" button works for a chit you have not joined.
 RECURRING PAYMENTS: bills/subscriptions with reminders; "Mark paid" creates the expense. Nothing is paid automatically.
 REPORTS: income/expense, spending by category, cash flow.
-SETTINGS: account and cloud sync, notifications (push reminders), live price API keys, Excel import/export, display currency, dark mode, sidebar and mobile navigation order, and this AI assistant (OpenAI key, model, whether your numbers are shared).
+SETTINGS: account and cloud sync, notifications (push reminders), live price API keys, Excel import/export, display currency, dark mode, sidebar and mobile navigation order, and this AI assistant (choose a provider such as OpenAI, OpenRouter, Google AI Studio (Gemini), Groq, Mistral, DeepSeek, xAI, Together, Anthropic or any OpenAI-compatible service, paste its API key, pick a model, and choose whether your numbers are shared; keys for several providers can be saved and switched between).
 
 RULES OF THE MODEL: loan principal, credit-card payments, transfers and investment purchases are not counted as income or spending. A jar's cash is a virtual allocation of money held in its mapped account. Free cash = jar cash minus budget and goal reservations.`;
 
