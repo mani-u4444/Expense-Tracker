@@ -1,0 +1,12 @@
+{
+  "default": "violet",
+  "themes": [
+    { "id": "violet",   "label": "Classic",  "accent": "#7466eb", "sidebar": "#171d35", "bg": "#f7f8fd" },
+    { "id": "ocean",    "label": "Ocean",    "accent": "#2563c9", "sidebar": "#0e1c36", "bg": "#f1f6fd" },
+    { "id": "forest",   "label": "Forest",   "accent": "#1b7f58", "sidebar": "#0e2219", "bg": "#f1f9f5" },
+    { "id": "sunset",   "label": "Sunset",   "accent": "#d44a1e", "sidebar": "#2b1611", "bg": "#fdf5f1" },
+    { "id": "rose",     "label": "Rose",     "accent": "#c93a72", "sidebar": "#2a121f", "bg": "#fdf3f7" },
+    { "id": "teal",     "label": "Teal",     "accent": "#0b7f84", "sidebar": "#0c2225", "bg": "#f0f8f9" },
+    { "id": "graphite", "label": "Graphite", "accent": "#475467", "sidebar": "#13171e", "bg": "#f4f5f7" }
+  ]
+}

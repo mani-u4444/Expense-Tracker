@@ -20,11 +20,11 @@ export const sheets: Record<Entity, { name: string; columns: string[] }> = {
   jarTransfers: { name: "JarTransfers", columns: ["id", "date", "kind", "fromJarId", "toJarId", "fromAccountId", "toAccountId", "amount", "note", "createdAt"] },
   chitPlans: { name: "ChitPlans", columns: ["id", "investmentId", "commissionPct", "gstPct", "firstBidPct", "reinvestPct", "prizedPaysFull", "takenMonth", "createdAt"] },
   chitAuctions: { name: "ChitAuctions", columns: ["id", "investmentId", "month", "discount", "createdAt"] },
-  homeSettings: { name: "HomeSettings", columns: ["id", "sourceType", "sourceId", "showIncome", "showExpenses", "showShortcuts", "showCashflow", "showSpending", "showRecent", "showBudgets", "createdAt", "navOrder", "showAlerts", "incomeSourceType", "incomeSourceId", "expenseSourceType", "expenseSourceId", "mobileNav"] },
+  homeSettings: { name: "HomeSettings", columns: ["id", "sourceType", "sourceId", "showIncome", "showExpenses", "showShortcuts", "showCashflow", "showSpending", "showRecent", "showBudgets", "createdAt", "navOrder", "showAlerts", "incomeSourceType", "incomeSourceId", "expenseSourceType", "expenseSourceId", "mobileNav", "sourceIds", "theme", "accent", "navIcons"] },
 };
 export const defaultSidebarOrder = ["overview", "transactions", "jars", "investments", "recurring", "reports", "budgets", "accounts", "goals", "debts", "money-lent", "credit-cards"];
 export const defaultMobileNav = ["overview", "jars", "add", "investments", "recurring"];
-export const defaultHomeSettings = (): RecordItem => ({ id: "home-main", sourceType: "all", sourceId: "", showIncome: "yes", showExpenses: "yes", showShortcuts: "yes", showCashflow: "yes", showSpending: "yes", showRecent: "yes", showBudgets: "yes", showAlerts: "yes", incomeSourceType: "all", incomeSourceId: "", expenseSourceType: "all", expenseSourceId: "", createdAt: new Date().toISOString(), navOrder: JSON.stringify(defaultSidebarOrder), mobileNav: JSON.stringify(defaultMobileNav) });
+export const defaultHomeSettings = (): RecordItem => ({ id: "home-main", sourceType: "all", sourceId: "", showIncome: "yes", showExpenses: "yes", showShortcuts: "yes", showCashflow: "yes", showSpending: "yes", showRecent: "yes", showBudgets: "yes", showAlerts: "yes", incomeSourceType: "all", incomeSourceId: "", expenseSourceType: "all", expenseSourceId: "", createdAt: new Date().toISOString(), navOrder: JSON.stringify(defaultSidebarOrder), mobileNav: JSON.stringify(defaultMobileNav), sourceIds: "", theme: "", accent: "", navIcons: "" });
 
 export const jarPresets = [
   { name: "Necessities", percent: 55, color: "#7466eb", icon: "home" },
@@ -42,7 +42,7 @@ const dateInMonth = (day: number, monthsBack = 0) => {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth() - monthsBack, monthsBack === 0 ? Math.min(day, d.getDate()) : day, 12).toISOString().slice(0, 10);
 };
-const makeTx = (id: string, day: number, type: string, amount: number, category: string, account: string, note: string, monthsBack = 0): RecordItem => ({ id, date: dateInMonth(day, monthsBack), type, amount, category, account, note, createdAt: new Date().toISOString(), jarId: "", allocations: "", recurringId: "" });
+const makeTx = (id: string, day: number, type: string, amount: number, category: string, account: string, note: string, monthsBack = 0): RecordItem => ({ id, date: dateInMonth(day, monthsBack), type, amount, category, account, note, createdAt: new Date(Date.UTC(2000, 0, 1, 0, 0, Number(id.replace(/\D/g, "")) || 0)).toISOString(), jarId: "", allocations: "", recurringId: "" });
 const demoJars: RecordItem[] = jarPresets.map((jar, i) => ({ id: `demo-jar-${i + 1}`, ...jar, accountId: i === 2 ? "a3" : "a1", openingBalance: 0, createdAt: "" }));
 
 export const demoData: FinanceData = {

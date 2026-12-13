@@ -56,3 +56,32 @@ Optional and new (all unset by default): `ASSISTANT_<PROVIDER>_BASE_URL` (e.g. `
 * **Custom providers.** The base URL is typed by the user and called from your server, so it is restricted: public `https` only, no credentials or query in the URL, private/loopback/link-local/metadata addresses are refused (checked again at connect time, which also defeats DNS tricks), redirects are not followed. The built-in providers use fixed addresses.
 * **Model names change often.** The built-in defaults are only starting points. Saving checks the model against the provider's own list (and suggests real ones), and *Load models* shows the current list.
 * `package-lock.json` is new: the original repository had none, so Vercel used to resolve version ranges at build time. The lock pins what resolved on the day it was generated (for example `@supabase/supabase-js` 2.120.0, `next` 16.4.2).
+
+
+---
+
+# Release 3: themes, section icons, multi-select featured balance, floating chatbot, simpler Add transaction
+
+Same branch (`feature/jar-transfers-chit-intelligence-ai-assistant`). Nothing was pushed or deployed.
+
+## Storage and database: still no migration
+
+* Four **optional** columns were added to the existing `homeSettings` record, which lives in `finance_records` like everything else: `sourceIds` (JSON list of the chosen accounts/jars), `theme`, `accent` (custom colour), `navIcons` (JSON map of section -> icon). `supabase/schema.sql` and `src/db/*` are unchanged.
+* Older rows and older Excel workbooks simply have them empty; the workbook gains four columns on the *HomeSettings* sheet.
+* `/api/data` validates the new fields server-side (known theme id, `#rrggbb` accent only for the custom theme, section ids and icon names from a whitelist, every selected account/jar must exist, `sourceId` must equal the first of `sourceIds`). Other routes are untouched.
+* Light/dark is **per device** (localStorage), the colour theme and icons are **per account**.
+
+## Behaviour to be aware of
+
+* **Rolling back / old app versions:** an older version of the app does not know the new fields; saving the home screen with it clears the theme, icons and multi-selection (everything else is untouched). A single-account/jar featured balance keeps working because `sourceId` is still written.
+* **Browser support:** the theme uses `color-mix()` (Chrome/Edge 111+, Safari 16.2+, Firefox 113+), `:where()`, `:has()` and `inert`. On an older browser the app simply stays in the Classic colours.
+* **Classic is unchanged.** Theme rules apply only when a non-Classic theme is active. The one visible difference in Classic: the Home cash-flow chart line now uses the accent variable (#7466eb) instead of #7767ed, a 1-2% shade change.
+* **Add transaction:** amounts are stored as text like before (`"28"`). New transactions preselect the jar of your most recent transaction and your most-used category. The old *"What is this transaction?"* dropdown became chips with the same options and the same validation. Save/Cancel stay on screen (sticky footer) and wrap on phones.
+* **Pre-existing bug fixed:** the demo data stamped every sample transaction with the current millisecond, so the order of same-day rows could differ between the server-rendered page and the browser, giving an intermittent React hydration error (about 1 load in 10 on days before the 20th). Sample transactions now carry fixed, increasing timestamps (same visible order).
+* **Chatbot button:** only on the Home screen. It is hidden when you leave Home; your conversation is kept for the tab.
+
+## New files / changed files
+
+New: `src/lib/calc-expression.ts`, `themes.json`, `themes.ts`, `featured.ts`, `nav-icons.ts`, `tx-defaults.ts`; `src/app/amount-field.tsx`, `transaction-form.tsx`, `theme-settings.tsx`, `nav-icon-settings.tsx`, `use-theme.ts`, `themes.css` (generated), `scripts/gen-theme-css.mjs`.
+Changed: `page.tsx`, `home-editor.tsx`, `assistant-chat.tsx`, `icon-picker.tsx` (optional compact mode), `layout.tsx` (theme stylesheet + pre-paint script), `api/data/route.ts` (validation), `finance.ts`, `new-features.css`, three chart colours in `finance-features.tsx`, `jar-workspace.tsx`, `chit-funds.tsx`.
+Environment variables: none added.

@@ -5,6 +5,9 @@ import { defaultSidebarOrder, isEntity, sheets, type Entity, type FinanceData, t
 import { accountCash, allocationsFor, amount, budgetCarryIn, budgetFunded, budgetRemaining, budgetSpent, goalSaved, investmentRemainingQuantity, jarAvailableAt, jarCash } from "@/lib/ledger";
 import { cardOutstanding, debtOutstanding, isCreditPurchase } from "@/lib/liabilities";
 import { reverseProblem, transferProblem } from "@/lib/transfers";
+import { featuredIds } from "@/lib/featured";
+import { isHexColor, isThemeId } from "@/lib/themes";
+import { ICON_NAME, NAV_ICON_IDS } from "@/lib/nav-icons";
 
 export const dynamic = "force-dynamic";
 
@@ -161,10 +164,22 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
   }
   if (entity === "homeSettings") {
     if (!["all", "account", "jar", "budget"].includes(String(item.sourceType))) throw new Error("Choose a valid home balance source.");
-    if (item.sourceType === "account" && !data.accounts.some(a => a.id === item.sourceId)) throw new Error("The selected account no longer exists.");
-    if (item.sourceType === "jar" && !data.jars.some(j => j.id === item.sourceId)) throw new Error("The selected jar no longer exists.");
+    if (item.sourceType === "account" || item.sourceType === "jar") {
+      const pool = item.sourceType === "account" ? data.accounts : data.jars;
+      const ids = featuredIds(item);
+      if (item.sourceIds && String(item.sourceIds).length > 4000) throw new Error("Too many accounts or jars selected.");
+      if (!ids.length || ids.length > 100 || ids.some(id => !pool.some(entry => entry.id === id))) throw new Error(ids.length > 1 ? `One of the selected ${item.sourceType}s no longer exists.` : `The selected ${item.sourceType} no longer exists.`);
+      if (item.sourceIds && String(item.sourceId) !== ids[0]) throw new Error("The featured balance selection is inconsistent. Please try again.");
+    }
     if (item.sourceType === "budget" && !data.budgets.some(b => b.id === item.sourceId)) throw new Error("The selected budget no longer exists.");
     if (action === "create" && data.homeSettings.length) throw new Error("Home settings already exist. Update them instead.");
+    if (item.theme !== "" && !isThemeId(item.theme)) throw new Error("Choose one of the available colour themes.");
+    if (item.theme === "custom" ? !isHexColor(item.accent) : item.accent !== "") throw new Error("Choose a valid accent colour.");
+    if (item.navIcons) {
+      let icons: unknown;
+      try { icons = JSON.parse(String(item.navIcons)); } catch { throw new Error("Invalid section icons."); }
+      if (String(item.navIcons).length > 2000 || !icons || typeof icons !== "object" || Array.isArray(icons) || Object.entries(icons).some(([id, name]) => !NAV_ICON_IDS.includes(id) || typeof name !== "string" || !ICON_NAME.test(name))) throw new Error("Invalid section icons.");
+    }
     for (const kind of ["income", "expense"] as const) {
       const source = String(item[`${kind}SourceType`] || "all");
       const id = item[`${kind}SourceId`];

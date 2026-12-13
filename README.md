@@ -100,3 +100,13 @@ Export current records to XLSX or transactions to CSV from Settings. The `/api/h
 * **AI assistant**: Settings -> *AI assistant* takes your own API key from **OpenAI, OpenRouter, Google AI Studio (Gemini), Groq, Mistral, DeepSeek, xAI, Together, Anthropic** or any **OpenAI-compatible** service (choose *Custom* and enter its base URL). Keys are verified, then stored encrypted with `API_KEY_ENCRYPTION_SECRET` and never sent back to the browser; you can keep a key for several providers and switch between them, and *Load models* shows each provider's current model names. Once saved, a chat on Home answers questions about your money and the app. You can switch off sharing your numbers.
 
 See [docs/UPGRADE_NOTES.md](docs/UPGRADE_NOTES.md) for storage details, environment variables and safe deployment steps.
+
+## Themes, section icons, featured balance, chatbot button and quicker transactions
+
+* **Themes** (Settings -> *Appearance & theme*): seven colour themes (Classic, Ocean, Forest, Sunset, Rose, Teal, Graphite) plus a custom colour recolour the buttons, highlights, charts and sidebar. The theme follows your account to every device; *Light / Dark / Auto* is chosen per device. Classic is the original look. The theme stylesheet is generated from the app's own CSS - run `node scripts/gen-theme-css.mjs` after changing any stylesheet and commit `src/app/themes.css`.
+* **Section icons** (Settings -> *Section icons*): pick your own icon for Overview, Transactions, Money jars and every other section (sidebar and mobile tab bar), with per-section and "reset all".
+* **Featured balance**: *Edit home* now lets you tick several accounts, or several jars, for the featured balance card (it shows their combined balance).
+* **Ask dailywise AI** is a floating button on the Home screen. It opens the chat; closing it (the x, Escape, or the button) collapses it back to the button, and a dot shows when an answer arrived while it was closed.
+* **Add transaction** is simpler: big Expense/Income switch, category chips (most-used first), one-tap jar chips, Today/Yesterday, and *Save & add another*. The amount field has a built-in calculator: type a sum such as `12+8x2` or `250+10%`, or tap the calculator button for an on-screen keypad; the result is what gets saved.
+
+See [docs/UPGRADE_NOTES.md](docs/UPGRADE_NOTES.md) for how this is stored and how to deploy it safely.
