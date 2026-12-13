@@ -91,3 +91,12 @@ Provider prices are converted into the app's selected display currency using the
 
 Export current records to XLSX or transactions to CSV from Settings. The `/api/health` route does not require a database connection, so Vercel builds can boot before your Supabase project is connected.
 # Expense-Tracker
+
+## Jar transfers, Chit Intelligence and the AI assistant
+
+* **Jar transfers** (Money jars -> *Transfer*): move money between jars. Jars in the same account change only their balances; jars in different accounts also move the cash between those accounts. Transfers are not income or spending and can be reversed from *Recent transfers*.
+* **Changing a jar's account**: after choosing a different mapped account in the jar form you answer **Yes** (move the jar's whole balance to the new account) or **No** (only change the mapping; past money stays in the old account).
+* **Chit Intelligence**: each chit fund card shows whether to take the chit at the next auction or wait, and opens a full profit/loss comparison with reinvestment value, break-even return, a walk-away bid and a place to record real auction results. *Investments -> Chit calculator* works for a chit you have not joined.
+* **AI assistant**: Settings -> *AI assistant (ChatGPT)* stores your own OpenAI key (encrypted with `API_KEY_ENCRYPTION_SECRET`, never sent back to the browser). Once saved, a chat on Home answers questions about your money and the app. You can switch off sharing your numbers.
+
+See [docs/UPGRADE_NOTES.md](docs/UPGRADE_NOTES.md) for storage details, environment variables and safe deployment steps.

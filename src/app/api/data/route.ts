@@ -4,6 +4,7 @@ import { loadFinanceData, saveFinanceRecord } from "@/lib/finance-store";
 import { defaultSidebarOrder, isEntity, sheets, type Entity, type FinanceData, type RecordItem } from "@/lib/finance";
 import { accountCash, allocationsFor, amount, budgetCarryIn, budgetFunded, budgetRemaining, budgetSpent, goalSaved, investmentRemainingQuantity, jarAvailableAt, jarCash } from "@/lib/ledger";
 import { cardOutstanding, debtOutstanding, isCreditPurchase } from "@/lib/liabilities";
+import { reverseProblem, transferProblem } from "@/lib/transfers";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,9 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
   if (action === "create" && old) throw new Error("This record already exists. Refresh and try again.");
   if (action !== "create" && !old) throw new Error("This record no longer exists. Refresh and try again.");
   if (action === "delete") {
+    if (entity === "jars" && data.jarTransfers.some(t => t.fromJarId === item.id || t.toJarId === item.id)) throw new Error("This jar has transfers. Reverse them before deleting the jar.");
+    if (entity === "accounts" && data.jarTransfers.some(t => t.fromAccountId === item.id || t.toAccountId === item.id)) throw new Error("This account has jar transfers or balance moves. Reverse them before deleting the account.");
+    if (entity === "jarTransfers") { const problem = reverseProblem(data, item); if (problem) throw new Error(problem); }
     if (entity === "jars" && (data.transactions.some(t => t.jarId === item.id || allocationsFor(t).some(a => a.jarId === item.id)) || data.investments.some(i => i.jarId === item.id) || data.recurring.some(r => r.jarId === item.id) || data.budgets.some(b => b.jarId === item.id) || data.goals.some(g => g.jarId === item.id) || data.budgetTransfers.some(t => t.jarId === item.id) || data.goalTransfers.some(t => t.jarId === item.id) || data.investmentSales.some(sale => sale.jarId === item.id))) throw new Error("This jar has linked records. Move or delete its budgets, goals, payments, and history first.");
     if (entity === "budgets" && data.budgetTransfers.some(t => t.budgetId === item.id)) throw new Error("Delete this budget's funding entries before deleting it.");
     if (entity === "goals" && data.goalTransfers.some(t => t.goalId === item.id)) throw new Error("Delete this goal's funding entries before deleting it.");
@@ -20,6 +24,32 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
     if (entity === "investments" && (data.chitContributions.some(entry => entry.investmentId === item.id) || data.investmentSales.some(sale => sale.investmentId === item.id))) throw new Error("Remove linked installments and sale records before deleting this investment.");
     if (entity === "chitContributions" && data.investmentSales.some(sale => sale.investmentId === item.investmentId)) throw new Error("Remove the chit payout before changing its contribution history.");
     if (entity === "accounts" && (data.jars.some(j => j.accountId === item.id) || data.investments.some(i => i.accountId === item.id) || data.transactions.some(t => t.accountId === item.id || (!t.accountId && t.account === item.name) || allocationsFor(t).some(a => a.accountId === item.id)) || data.investmentSales.some(sale => sale.accountId === item.id))) throw new Error("This account is in use. Move its jars and records before deleting it.");
+    return;
+  }
+  if (entity === "jarTransfers") {
+    if (action !== "create") throw new Error("Transfers cannot be edited. Reverse it and enter a new one.");
+    const problem = transferProblem(data, item);
+    if (problem) throw new Error(problem);
+    return;
+  }
+  if (entity === "chitPlans" || entity === "chitAuctions") {
+    const chit = data.investments.find(asset => asset.id === item.investmentId && asset.assetType === "Chit fund");
+    if (!chit) throw new Error("Choose a chit fund.");
+    const tenure = amount(chit.chitTotalMonths);
+    if (entity === "chitPlans") {
+      for (const [key, label, low, high] of [["commissionPct", "Commission", 0, 20], ["gstPct", "GST", 0, 100], ["firstBidPct", "First auction discount", 0, 100], ["reinvestPct", "Reinvestment return", -50, 200]] as const) {
+        const value = Number(item[key]);
+        if (!Number.isFinite(value) || value < low || value > high) throw new Error(`${label} must be between ${low} and ${high}.`);
+      }
+      if (!["yes", "no"].includes(String(item.prizedPaysFull))) throw new Error("Invalid chit assumption.");
+      if (item.takenMonth !== "" && (!Number.isInteger(Number(item.takenMonth)) || Number(item.takenMonth) < 1 || Number(item.takenMonth) > tenure)) throw new Error(`The month you took the chit must be between 1 and ${tenure}.`);
+      if (data.chitPlans.some(plan => plan.investmentId === chit.id && plan.id !== item.id)) throw new Error("This chit already has saved assumptions. Refresh and try again.");
+    } else {
+      const month = Number(item.month), discount = Number(item.discount);
+      if (!Number.isInteger(month) || month < 1 || month > tenure) throw new Error(`Choose a month between 1 and ${tenure}.`);
+      if (!Number.isFinite(discount) || discount < 0 || discount > amount(chit.chitMonthlyInstallment) * tenure) throw new Error("Enter a winning discount between zero and the chit value.");
+      if (data.chitAuctions.some(entry => entry.investmentId === chit.id && Number(entry.month) === month && entry.id !== item.id)) throw new Error("This month's auction result already exists. Refresh and try again.");
+    }
     return;
   }
   if (entity === "categories") {

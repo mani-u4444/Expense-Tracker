@@ -1,0 +1,54 @@
+# Upgrade notes: jar transfers, Chit Intelligence and the AI assistant
+
+Branch: `feature/jar-transfers-chit-intelligence-ai-assistant` (based on `main` @ `663a120`). Nothing was pushed or deployed.
+
+## What this adds (all additive)
+
+| Feature | Where | How it is stored |
+| --- | --- | --- |
+| **Jar-to-jar transfers** | Money jars -> *Transfer*; *Recent transfers* panel with *Reverse* | new entity `jarTransfers` in `finance_records` |
+| **Choose Yes/No when a jar's account changes** | the existing jar edit form -> Mapped account | an `accountMove` record in `jarTransfers` (only on *Yes*) |
+| **Chit Intelligence** | each chit card ("advice" strip) and Investments -> *Chit calculator* | entities `chitPlans`, `chitAuctions` in `finance_records` |
+| **AI assistant (ChatGPT)** | chat panel on Home; key/model/privacy in Settings -> *AI assistant* | encrypted row in `user_api_keys` (`provider = 'openai'`) |
+
+Same-account transfers change only jar balances; cross-account transfers also move cash between the two accounts. Transfers and account moves are never income or spending. With no `jarTransfers` records every balance function returns exactly what it did before.
+
+## Database: no migration is required
+
+* `supabase/schema.sql` and `src/db/*` are **unchanged**. `finance_records.entity` is free text, so the three new entity names need no schema change.
+* The AI key reuses `user_api_keys` and the existing `API_KEY_ENCRYPTION_SECRET` (AES-256-GCM, same format as the Finnhub/Twelve Data keys). The encrypted value is a small JSON document `{key, model, share}`.
+* Row Level Security and the `finance_records_owner` policy are untouched. Every new query is scoped to the user verified from the Supabase bearer token.
+* Verified: `supabase/schema.sql` applies cleanly twice (idempotent) and the Drizzle schema matches it column for column.
+* Nothing in this branch writes to, truncates or resets production data, and there is no reset/seed endpoint.
+
+## Environment variables
+
+No new required variable. Existing ones keep working: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_DATABASE_URL`, `API_KEY_ENCRYPTION_SECRET`, `CRON_SECRET`, `VAPID_*`, `FINNHUB_API_KEY`, `TWELVEDATA_API_KEY`.
+`API_KEY_ENCRYPTION_SECRET` must be set (>= 24 characters) for users to save an OpenAI key, exactly as for the market-price keys.
+Optional and new: `OPENAI_BASE_URL` (proxy/testing only). There is deliberately **no** shared `OPENAI_API_KEY` fallback, so open sign-ups can never spend your credit.
+
+## API
+
+| Route | Change |
+| --- | --- |
+| `/api/data` | contract unchanged. Validates the 3 new entities; blocks deleting a jar/account that has transfers; transfers can be created and reversed, not edited. |
+| `/api/assistant` | **new**. `GET` status, `PUT` save key/model/share (key verified with OpenAI first), `DELETE`, `POST` chat (streams plain text). Bearer token verified server-side. |
+| `/api/keys`, `/api/quotes`, `/api/import`, `/api/notifications*`, `/api/cron/*`, `/api/health` | not modified (see "Behaviour to be aware of" for import). `/api/reset` does not exist in this repository. |
+
+## Deploying safely (Vercel)
+
+1. Review the branch (`git diff main...feature/jar-transfers-chit-intelligence-ai-assistant`). Do **not** merge to `main` yet.
+2. Push the branch (not `main`). Vercel creates a **Preview** deployment for it. Check that Preview has the same variables as Production (it must have the Supabase variables and `API_KEY_ENCRYPTION_SECRET`).
+3. On the Preview URL, sign in with a **test account**, not your real one, and try: a jar transfer and its reversal; changing a jar's account with Yes and with No; Investments -> Chit calculator and a chit card's advice; Settings -> AI assistant (paste a key) and ask a question on Home. Check the mobile layout and dark mode (these were never viewed in a real browser; see below).
+4. Then sign in with your real account on Preview and confirm your existing records, balances and exports look identical. The Preview shares your production database, so only do read-only checks until you are satisfied.
+5. Take a Supabase backup (Database -> Backups, or `pg_dump`) before merging.
+6. Merge to `main`; Vercel deploys. **Rollback:** Vercel -> Deployments -> promote the previous deployment (no database rollback is needed because no schema changed). Records created with the new features stay in `finance_records` and are ignored by older code.
+
+## Behaviour to be aware of
+
+* Excel import replaces all of the signed-in user's data (existing behaviour). The workbook now also carries three new sheets (`JarTransfers`, `ChitPlans`, `ChitAuctions`). Importing an **older** workbook therefore clears transfers, chit plans and auction results as part of "replace".
+* Deleting a chit investment leaves its `chitPlans`/`chitAuctions` rows behind (harmless; they are ignored).
+* Changing a jar's account with *Yes* makes two requests (move record, then the jar update). If the second fails the app removes the move record again; if the browser is closed in between, the move can be undone from *Recent transfers*.
+* The assistant needs a signed-in workspace. In demo mode (not signed in) the panel only explains that.
+* If `API_KEY_ENCRYPTION_SECRET` is ever changed, saved OpenAI keys become unreadable and users are asked to re-enter them (same as the market-price keys).
+* `package-lock.json` is new: the original repository had none, so Vercel used to resolve version ranges at build time. The lock pins what resolved on the day it was generated (for example `@supabase/supabase-js` 2.120.0, `next` 16.4.2).

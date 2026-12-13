@@ -1,4 +1,4 @@
-export type Entity = "transactions" | "accounts" | "categories" | "budgets" | "goals" | "debts" | "creditCards" | "jars" | "investments" | "recurring" | "budgetTransfers" | "goalTransfers" | "chitContributions" | "investmentSales" | "homeSettings";
+export type Entity = "transactions" | "accounts" | "categories" | "budgets" | "goals" | "debts" | "creditCards" | "jars" | "investments" | "recurring" | "budgetTransfers" | "goalTransfers" | "chitContributions" | "investmentSales" | "homeSettings" | "jarTransfers" | "chitPlans" | "chitAuctions";
 export type RecordItem = { id: string; [key: string]: string | number };
 export type FinanceData = Record<Entity, RecordItem[]>;
 
@@ -17,6 +17,9 @@ export const sheets: Record<Entity, { name: string; columns: string[] }> = {
   goalTransfers: { name: "GoalFunding", columns: ["id", "date", "jarId", "goalId", "amount", "note", "createdAt"] },
   chitContributions: { name: "ChitInstallments", columns: ["id", "investmentId", "jarId", "accountId", "date", "amount", "note", "createdAt"] },
   investmentSales: { name: "InvestmentSales", columns: ["id", "investmentId", "date", "quantity", "proceeds", "fees", "jarId", "accountId", "note", "createdAt"] },
+  jarTransfers: { name: "JarTransfers", columns: ["id", "date", "kind", "fromJarId", "toJarId", "fromAccountId", "toAccountId", "amount", "note", "createdAt"] },
+  chitPlans: { name: "ChitPlans", columns: ["id", "investmentId", "commissionPct", "gstPct", "firstBidPct", "reinvestPct", "prizedPaysFull", "takenMonth", "createdAt"] },
+  chitAuctions: { name: "ChitAuctions", columns: ["id", "investmentId", "month", "discount", "createdAt"] },
   homeSettings: { name: "HomeSettings", columns: ["id", "sourceType", "sourceId", "showIncome", "showExpenses", "showShortcuts", "showCashflow", "showSpending", "showRecent", "showBudgets", "createdAt", "navOrder", "showAlerts", "incomeSourceType", "incomeSourceId", "expenseSourceType", "expenseSourceId", "mobileNav"] },
 };
 export const defaultSidebarOrder = ["overview", "transactions", "jars", "investments", "recurring", "reports", "budgets", "accounts", "goals", "debts", "money-lent", "credit-cards"];
@@ -119,9 +122,12 @@ export const demoData: FinanceData = {
   chitContributions: [{ id: "demo-chit-payment-1", investmentId: "demo-chit-1", jarId: "demo-jar-3", accountId: "a3", date: dateInMonth(10), amount: 100, note: "Monthly installment", createdAt: "" }],
   investmentSales: [{ id: "demo-gold-sale-1", investmentId: "demo-investment-1", date: dateInMonth(21), quantity: 0.5, proceeds: 75, fees: 1, jarId: "demo-jar-2", accountId: "a1", note: "Partial gold sale", createdAt: "" }],
   homeSettings: [defaultHomeSettings()],
+  jarTransfers: [],
+  chitPlans: [],
+  chitAuctions: [],
 };
 
-export const blankData = (): FinanceData => ({ transactions: [], accounts: [], categories: [], budgets: [], goals: [], debts: [], creditCards: [], jars: [], investments: [], recurring: [], budgetTransfers: [], goalTransfers: [], chitContributions: [], investmentSales: [], homeSettings: [] });
+export const blankData = (): FinanceData => ({ transactions: [], accounts: [], categories: [], budgets: [], goals: [], debts: [], creditCards: [], jars: [], investments: [], recurring: [], budgetTransfers: [], goalTransfers: [], chitContributions: [], investmentSales: [], homeSettings: [], jarTransfers: [], chitPlans: [], chitAuctions: [] });
 export const starterData = (): FinanceData => {
   const accountId = crypto.randomUUID();
   return {

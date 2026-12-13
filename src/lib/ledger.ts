@@ -90,9 +90,9 @@ export function accountCash(data: FinanceData, account: RecordItem): number {
   const invested = data.investments.filter(i => i.accountId === account.id && String(i.purchaseDate || "") <= today).reduce((sum, i) => sum + amount(i.invested), 0);
   const chitPayments = data.chitContributions.filter(entry => entry.accountId === account.id && String(entry.date) <= today).reduce((sum, entry) => sum + amount(entry.amount), 0);
   const saleProceeds = data.investmentSales.filter(sale => sale.accountId === account.id && String(sale.date) <= today).reduce((sum, sale) => sum + investmentSaleNet(sale), 0);
-  return Math.round((amount(account.openingBalance) + delta - invested - chitPayments + saleProceeds) * 100) / 100;
+  return Math.round((amount(account.openingBalance) + delta - invested - chitPayments + saleProceeds + accountTransferDelta(data, String(account.id), today)) * 100) / 100;
 }
-export type AccountActivity = { id: string; date: string; kind: "income" | "expense" | "investment"; label: string; amount: number; category: string; jarId: string; source: RecordItem; entity: "transactions" | "investments" };
+export type AccountActivity = { id: string; date: string; kind: "income" | "expense" | "investment"; label: string; amount: number; category: string; jarId: string; source: RecordItem; entity: "transactions" | "investments" | "jarTransfers" };
 export function accountActivity(data: FinanceData, account: RecordItem): AccountActivity[] {
   const transactions: AccountActivity[] = data.transactions.flatMap(transaction => {
     if (isCreditPurchase(transaction)) return [];
@@ -106,7 +106,7 @@ export function accountActivity(data: FinanceData, account: RecordItem): Account
   const assets: AccountActivity[] = data.investments.filter(asset => asset.accountId === account.id && amount(asset.invested) > 0).map(asset => ({ id: String(asset.id), date: String(asset.purchaseDate), kind: "investment", label: `Bought ${asset.name}`, amount: -amount(asset.invested), category: String(asset.assetType || "Investment"), jarId: String(asset.jarId || ""), source: asset, entity: "investments" }));
   const installments: AccountActivity[] = data.chitContributions.filter(entry => entry.accountId === account.id).flatMap(entry => { const chit = data.investments.find(asset => asset.id === entry.investmentId); return chit ? [{ id: String(entry.id), date: String(entry.date), kind: "investment" as const, label: `Chit installment · ${chit.name}`, amount: -amount(entry.amount), category: "Chit fund", jarId: String(entry.jarId || ""), source: chit, entity: "investments" as const }] : []; });
   const sales: AccountActivity[] = data.investmentSales.filter(sale => sale.accountId === account.id).flatMap(sale => { const asset = data.investments.find(entry => entry.id === sale.investmentId); return asset ? [{ id: String(sale.id), date: String(sale.date), kind: "income" as const, label: `${asset.assetType === "Chit fund" ? "Chit payout" : "Sold"} · ${asset.name}`, amount: investmentSaleNet(sale), category: "Investment sale", jarId: String(sale.jarId || ""), source: asset, entity: "investments" as const }] : []; });
-  return [...transactions, ...assets, ...installments, ...sales].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  return [...transactions, ...assets, ...installments, ...sales, ...accountTransferActivity(data, account)].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 }
 export function accountCashAt(data: FinanceData, account: RecordItem, date: string): number {
   if (account.createdAt && String(account.createdAt).slice(0, 10) > date) return 0;
@@ -126,7 +126,7 @@ export function jarCashAt(data: FinanceData, jarId: string, date: string): numbe
   const invested = data.investments.filter(i => i.jarId === jarId && String(i.purchaseDate || "") <= date).reduce((sum, i) => sum + amount(i.invested), 0);
   const chitPayments = data.chitContributions.filter(entry => entry.jarId === jarId && String(entry.date) <= date).reduce((sum, entry) => sum + amount(entry.amount), 0);
   const saleProceeds = data.investmentSales.filter(sale => sale.jarId === jarId && String(sale.date) <= date).reduce((sum, sale) => sum + investmentSaleNet(sale), 0);
-  return Math.round((opening + transactions - invested - chitPayments + saleProceeds) * 100) / 100;
+  return Math.round((opening + transactions - invested - chitPayments + saleProceeds + jarTransferDelta(data, jarId, date)) * 100) / 100;
 }
 export function budgetSpent(data: FinanceData, budget: RecordItem, month: string, date = `${month}-31`): number {
   return data.transactions.filter(t => t.type === "expense" && isOperatingTransaction(t) && t.category === budget.category && (!budget.jarId || t.jarId === budget.jarId) && String(t.date).startsWith(month) && String(t.date) <= date).reduce((sum, t) => sum + amount(t.amount), 0);
@@ -169,7 +169,7 @@ export function jarAvailableAt(data: FinanceData, jarId: string, date: string): 
   return Math.round((jarCashAt(data, jarId, date) - budgetReserved - goalReserved) * 100) / 100;
 }
 export const jarAvailable = (data: FinanceData, jarId: string) => jarAvailableAt(data, jarId, new Date().toISOString().slice(0, 10));
-export type JarActivity = { id: string; date: string; kind: "income" | "expense" | "investment" | "budget" | "goal"; label: string; cashChange: number; reservedChange: number };
+export type JarActivity = { id: string; date: string; kind: "income" | "expense" | "investment" | "budget" | "goal" | "transfer"; label: string; cashChange: number; reservedChange: number };
 export function jarActivity(data: FinanceData, jarId: string): JarActivity[] {
   const transactions: JarActivity[] = data.transactions.flatMap(t => {
     const portion = allocationsFor(t).filter(a => a.jarId === jarId).reduce((sum, a) => sum + a.amount, 0);
@@ -182,7 +182,7 @@ export function jarActivity(data: FinanceData, jarId: string): JarActivity[] {
   const sales: JarActivity[] = data.investmentSales.filter(sale => sale.jarId === jarId).map(sale => ({ id: String(sale.id), date: String(sale.date), kind: "investment", label: `${data.investments.find(asset => asset.id === sale.investmentId)?.assetType === "Chit fund" ? "Chit payout" : "Sold"} · ${data.investments.find(asset => asset.id === sale.investmentId)?.name || "Asset"}`, cashChange: investmentSaleNet(sale), reservedChange: 0 }));
   const budgets: JarActivity[] = data.budgetTransfers.filter(t => t.jarId === jarId).map(t => ({ id: String(t.id), date: String(t.date), kind: "budget", label: `Funded ${data.budgets.find(b => b.id === t.budgetId)?.category || "budget"}`, cashChange: 0, reservedChange: -amount(t.amount) }));
   const goals: JarActivity[] = data.goalTransfers.filter(t => t.jarId === jarId).map(t => ({ id: String(t.id), date: String(t.date), kind: "goal", label: `Saved for ${data.goals.find(g => g.id === t.goalId)?.name || "goal"}`, cashChange: 0, reservedChange: -amount(t.amount) }));
-  return [...transactions, ...assets, ...installments, ...sales, ...budgets, ...goals].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  return [...transactions, ...assets, ...installments, ...sales, ...budgets, ...goals, ...jarTransferActivity(data, jarId)].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 }
 export function dueDateForMonth(recurring: RecordItem, month: string): string {
   const [year, m] = month.split("-").map(Number);
@@ -208,4 +208,42 @@ export function splitIncome(total: number, jars: RecordItem[]): Allocation[] {
   const byRemainder = exact.map((value, index) => ({ index, fraction: value - Math.floor(value) })).sort((a, b) => b.fraction - a.fraction || a.index - b.index);
   for (let index = 0; index < byRemainder.length && unassigned > 0; index++, unassigned--) portions[byRemainder[index].index]++;
   return jars.map((jar, index) => ({ jarId: String(jar.id), accountId: String(jar.accountId), amount: portions[index] / 100 }));
+}
+
+/* ---- Jar transfers and jar account changes (added) -------------------------------------------------------------
+ * A `jarTransfers` record is one of:
+ *   "transfer"    money moves from one jar to another. When the two jars are mapped to different accounts the cash
+ *                 moves between those accounts as well (fromAccountId -> toAccountId).
+ *   "accountMove" the balance of one jar is moved from its old account to its new account after the jar was
+ *                 re-mapped. The jar balance itself does not change (fromJarId === toJarId).
+ * Both are pure cash movements: they are never counted as income or spending. With no records every helper below
+ * returns 0 / [], so all existing balances are unchanged. */
+const transferRows = (data: FinanceData): RecordItem[] => data.jarTransfers ?? [];
+const isAccountMove = (row: RecordItem) => row.kind === "accountMove";
+
+export function jarTransferDelta(data: FinanceData, jarId: string, date: string): number {
+  return transferRows(data).filter(row => !isAccountMove(row) && String(row.date) <= date).reduce((sum, row) => sum + (row.toJarId === jarId ? amount(row.amount) : 0) - (row.fromJarId === jarId ? amount(row.amount) : 0), 0);
+}
+export function accountTransferDelta(data: FinanceData, accountId: string, date: string): number {
+  return transferRows(data).filter(row => String(row.date) <= date && row.fromAccountId !== row.toAccountId).reduce((sum, row) => sum + (row.toAccountId === accountId ? amount(row.amount) : 0) - (row.fromAccountId === accountId ? amount(row.amount) : 0), 0);
+}
+function accountTransferActivity(data: FinanceData, account: RecordItem): AccountActivity[] {
+  return transferRows(data).flatMap((row): AccountActivity[] => {
+    if (row.fromAccountId === row.toAccountId) return [];
+    const incoming = row.toAccountId === account.id;
+    if (!incoming && row.fromAccountId !== account.id) return [];
+    const fromJar = data.jars.find(jar => jar.id === row.fromJarId)?.name || "jar";
+    const toJar = data.jars.find(jar => jar.id === row.toJarId)?.name || "jar";
+    const otherAccount = data.accounts.find(entry => entry.id === (incoming ? row.fromAccountId : row.toAccountId))?.name || "account";
+    const label = isAccountMove(row) ? `${fromJar} balance ${incoming ? "moved here from" : "moved to"} ${otherAccount}` : incoming ? `Transfer from ${fromJar}` : `Transfer to ${toJar}`;
+    return [{ id: String(row.id), date: String(row.date), kind: incoming ? "income" : "expense", label, amount: incoming ? amount(row.amount) : -amount(row.amount), category: isAccountMove(row) ? "Jar account change" : "Jar transfer", jarId: String(incoming ? row.toJarId : row.fromJarId), source: row, entity: "jarTransfers" }];
+  });
+}
+function jarTransferActivity(data: FinanceData, jarId: string): JarActivity[] {
+  return transferRows(data).filter(row => !isAccountMove(row) && (row.fromJarId === jarId || row.toJarId === jarId)).map((row): JarActivity => {
+    const incoming = row.toJarId === jarId;
+    const other = data.jars.find(jar => jar.id === (incoming ? row.fromJarId : row.toJarId))?.name || "jar";
+    const label = `${incoming ? "Transfer from" : "Transfer to"} ${other}`;
+    return { id: String(row.id), date: String(row.date), kind: "transfer", label: row.note ? `${label} · ${row.note}` : label, cashChange: incoming ? amount(row.amount) : -amount(row.amount), reservedChange: 0 };
+  });
 }
