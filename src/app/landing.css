@@ -1,0 +1,53 @@
+/* ---- Landing / welcome page ------------------------------------------------------------------- */
+.landing{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(400px,.85fr);background:#12162b;color:#eef0fa;position:relative;overflow:hidden}
+.landing-orb{position:absolute;border-radius:50%;pointer-events:none;filter:blur(2px)}
+.landing-orb-one{width:520px;height:520px;right:-140px;top:-180px;background:radial-gradient(circle at 35% 35%,rgba(139,124,255,.4),transparent 65%);animation:orb-float 11s ease-in-out infinite}
+.landing-orb-two{width:420px;height:420px;left:-150px;bottom:-160px;background:radial-gradient(circle at 40% 40%,rgba(47,197,158,.28),transparent 65%);animation:orb-float 13s ease-in-out infinite reverse}
+.landing-orb-three{width:260px;height:260px;left:42%;top:8%;background:radial-gradient(circle at 40% 40%,rgba(244,166,98,.2),transparent 62%);animation:orb-float 9s ease-in-out infinite 1.2s}
+@keyframes orb-float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-26px) scale(1.04)}}
+.landing-story{position:relative;padding:56px 48px 40px 64px;display:flex;flex-direction:column;justify-content:center;gap:0}
+.landing-brand{display:flex;align-items:center;gap:11px;margin-bottom:44px}
+.landing-brand .brand-name{color:#fff}
+.landing-story h1{font:800 clamp(34px,4.2vw,54px)/1.12 'Plus Jakarta Sans',sans-serif;letter-spacing:-1.8px;margin:0 0 18px;max-width:560px}
+.landing-story h1 em{font-style:normal;background:linear-gradient(100deg,#a99aff,#7ddfc3 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.landing-lede{color:#a7adc9;font-size:15px;line-height:1.65;max-width:520px;margin:0 0 34px}
+.landing-highlights{display:grid;grid-template-columns:1fr 1fr;gap:11px 22px;max-width:560px}
+.landing-highlights>div{display:flex;gap:11px;align-items:flex-start}
+.landing-highlights span{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:rgba(139,124,255,.14);color:#b4a7ff;border:1px solid rgba(139,124,255,.22)}
+.landing-highlights>div:nth-child(2n) span{background:rgba(71,197,160,.12);color:#8fe3c9;border-color:rgba(71,197,160,.22)}
+.landing-highlights strong{display:block;font:700 12.5px 'Plus Jakarta Sans',sans-serif;margin:2px 0 3px}
+.landing-highlights small{color:#8d94b2;font-size:11px;line-height:1.45;display:block}
+.landing-assurance{display:flex;flex-wrap:wrap;gap:9px;margin-top:38px}
+.landing-assurance span{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#b9bfd8;border-radius:999px;padding:7px 13px;font-size:10.5px;font-weight:700}
+.landing-access{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:44px 48px;gap:16px;background:rgba(9,12,26,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.landing-card{width:min(420px,100%);background:rgba(255,255,255,.97);color:var(--text);border-radius:24px;padding:30px 28px 26px;box-shadow:0 40px 90px -30px rgba(3,6,20,.75),0 0 0 1px rgba(255,255,255,.08);animation:card-rise .6s cubic-bezier(.2,.9,.3,1.05) both}
+@keyframes card-rise{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:none}}
+.landing-card-head{text-align:center;margin-bottom:20px}
+.landing-spark{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:15px;background:linear-gradient(140deg,#7b6cf0,#5f4be0);color:#fff;box-shadow:0 10px 22px -8px rgba(116,102,235,.7);margin-bottom:13px}
+.landing-card-head h2{font:800 23px 'Plus Jakarta Sans',sans-serif;letter-spacing:-.6px;margin:0 0 7px}
+.landing-card-head p{color:var(--muted);font-size:12px;line-height:1.55;margin:0}
+.landing-tabs{margin-bottom:16px}
+.landing-card .form-field{margin-bottom:12px}
+.landing-card .auth-submit{width:100%;margin-top:4px}
+.landing-card .auth-text-link{display:block;margin:10px auto 0}
+.landing-note{display:flex;align-items:flex-start;gap:9px;background:#f4f2ff;border:1px solid #e4defc;color:#6b6199;font-size:11px;line-height:1.55;border-radius:11px;padding:11px 13px;margin:0 0 14px}
+.landing-note svg{flex:none;margin-top:1px;color:#7b6cf0}
+.landing-demo{margin-top:14px;width:100%;display:flex;align-items:center;gap:13px;border:1px solid #e6e2fb;background:linear-gradient(135deg,#f8f7ff,#f1f8ff);border-radius:16px;padding:13px 15px;text-align:left;color:var(--text);transition:.2s;cursor:pointer}
+.landing-demo:hover{border-color:#c9c2f1;transform:translateY(-1px);box-shadow:0 10px 24px -12px rgba(116,102,235,.45)}
+.landing-demo>span:nth-child(2){flex:1;min-width:0}
+.landing-demo strong{display:block;font:800 13px 'Plus Jakarta Sans',sans-serif}
+.landing-demo small{color:var(--muted);font-size:10.5px;display:block;margin-top:3px}
+.landing-demo>svg{color:#8d82df;flex:none}
+.landing-demo-icon{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(140deg,#34c9a2,#1fa483);color:#fff;box-shadow:0 8px 18px -8px rgba(39,180,143,.7)}
+.landing-foot{color:#787fa0;font-size:10.5px;line-height:1.6;max-width:420px;text-align:center;margin:0}
+@media(max-width:980px){
+  .landing{grid-template-columns:1fr;overflow:auto}
+  .landing-story{padding:36px 26px 10px}
+  .landing-brand{margin-bottom:28px}
+  .landing-story h1{font-size:clamp(30px,7vw,40px)}
+  .landing-lede{margin-bottom:24px}
+  .landing-highlights{grid-template-columns:1fr 1fr;gap:9px 14px}
+  .landing-assurance{margin-top:24px}
+  .landing-access{padding:26px 18px 40px;background:transparent}
+}
+@media(max-width:520px){.landing-highlights{grid-template-columns:1fr}.landing-assurance span{font-size:9.5px}}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BellRing, Check, CircleHelp, Clock3, Send, ShieldCheck, Smartphone, X } from "lucide-react";
+import { BellRing, Check, Clock3, Coins, Send, ShieldCheck, Smartphone, X, Zap } from "lucide-react";
 import { authHeaders } from "@/lib/supabase-browser";
 
 type Preferences = { recurringEnabled: boolean; digestEnabled: boolean; showAmounts: boolean; reminderDaysBefore: number; currency: string; timeZone: string };
@@ -43,7 +43,7 @@ export default function NotificationSettings({ connected, currency, say }: { con
       const permission = await Notification.requestPermission();
       if (permission !== "granted") throw new Error("Notifications were not allowed. Enable them in your browser or device settings and try again.");
       const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-      const subscription = await registration.pushManager.getSubscription() || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidBytes(config.publicKey) });
+      const subscription = await registration.pushManager.getSubscription() || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidBytes(config.publicKey!) });
       const headers = await authHeaders();
       const response = await fetch("/api/notifications", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ subscription: subscription.toJSON(), currency: preferences.currency || currency, timeZone: detectedZone() }) });
       const result = await response.json();
@@ -83,5 +83,37 @@ export default function NotificationSettings({ connected, currency, say }: { con
       await registration.showNotification("dailywise notifications are ready", { body: "This is a local test. Your scheduled reminders will be sent by the daily Vercel job.", icon: "/icons/dailywise-192.png", data: { url: "/?view=recurring" } });
     } catch { say("Could not show a test notification. Check browser permissions."); }
   }
-  return <section className="panel settings-panel notification-settings"><div className="settings-heading"><span className="settings-icon violet"><BellRing size={21} /></span><div><h2>Payment reminders & daily updates</h2><p>Opt in to Web Push on each phone or computer.</p></div></div><div className="notification-status"><span className={`connection-indicator ${subscribed ? "on" : ""}`} /><div><strong>{subscribed ? "This device is subscribed" : !supported ? "Web Push not supported in this browser" : !config.available ? "VAPID keys not configured" : connected ? "Notifications are off on this device" : "Sign in to set up notifications"}</strong><small>Daily job at {config.schedule} · {preferences.timeZone || detectedZone()} time zone for dates</small></div></div><div className="notification-actions">{subscribed ? <><button className="outline-btn" onClick={test}><Send size={16} /> Send test</button><button className="outline-btn" disabled={!!busy} onClick={disable}><X size={16} /> {busy === "disable" ? "Disabling..." : "Disable this device"}</button></> : <button className="primary-btn" disabled={!connected || !supported || !config.available || !!busy} onClick={enable}><BellRing size={16} /> {busy === "enable" ? "Enabling..." : "Enable notifications"}</button>}</div><div className="notification-options"><label><span><strong>Recurring payment reminders</strong><small>Due day, one day overdue, and an optional advance reminder.</small></span><input type="checkbox" checked={preferences.recurringEnabled} onChange={event => update({ recurringEnabled: event.target.checked })} disabled={!connected} /></label><label className="notification-select-row"><span><strong>Remind me before the due date</strong><small>You’ll also get a due-day reminder if the payment is still unpaid.</small></span><select value={preferences.reminderDaysBefore} onChange={event => update({ reminderDaysBefore: Number(event.target.value) })} disabled={!connected || !preferences.recurringEnabled}><option value={0}>On due date only</option><option value={1}>1 day before</option><option value={3}>3 days before</option><option value={7}>7 days before</option></select></label><label><span><strong>Daily expense update</strong><small>Previous day’s recorded expenses, delivered at the daily job time.</small></span><input type="checkbox" checked={preferences.digestEnabled} onChange={event => update({ digestEnabled: event.target.checked })} disabled={!connected} /></label><label><span><strong>Show amounts in notifications</strong><small>Turn off to hide financial amounts on the lock screen.</small></span><input type="checkbox" checked={preferences.showAmounts} onChange={event => update({ showAmounts: event.target.checked })} disabled={!connected} /></label><label className="notification-select-row"><span><strong>Notification currency</strong><small>Formats amounts in reminders; it doesn’t convert your records.</small></span><select value={preferences.currency} onChange={event => update({ currency: event.target.value })} disabled={!connected}>{currencies.map(code => <option key={code} value={code}>{code}</option>)}</select></label></div><button className="outline-btn notification-save" onClick={save} disabled={!connected || !!busy}><Check size={15} /> {busy === "save" ? "Saving..." : "Save reminder preferences"}</button><div className="notification-foot"><ShieldCheck size={16} /><span>Permission is requested only when you press Enable. On iPhone/iPad (iOS 16.4+), add this PWA to the Home Screen and open it there before enabling push. Delivery requires HTTPS, VAPID setup, a working subscription and the production Vercel cron; no payment is made automatically.</span></div>{!config.available && <div className="notification-help"><CircleHelp size={15} /><span>To activate Web Push, generate VAPID keys and add <code>VAPID_PUBLIC_KEY</code>, <code>VAPID_PRIVATE_KEY</code> and <code>VAPID_SUBJECT</code> in Vercel. See README.md.</span></div>}</section>;
+  const statusTitle = subscribed ? "This device is subscribed" : !supported ? "Web Push not supported in this browser" : !config.available ? "VAPID keys not configured" : connected ? "Notifications are off on this device" : "Sign in to set up notifications";
+  return <section className="panel settings-panel notification-settings">
+    <div className="settings-heading"><span className="settings-icon violet"><BellRing size={21} /></span><div><h2>Payment reminders & daily updates</h2><p>Opt in to Web Push on each phone or computer.</p></div></div>
+    <div className={`push-hero ${subscribed ? "live" : ""}`}>
+      <span className="push-orb push-orb-a" /><span className="push-orb push-orb-b" />
+      <span className="push-hero-icon"><BellRing size={23} /></span>
+      <div className="push-hero-text">
+        <span className={`push-pill ${subscribed ? "on" : ""}`}>{subscribed ? <Zap size={11} /> : null}{subscribed ? "Live on this device" : "Push channel"}</span>
+        <strong>{statusTitle}</strong>
+        <small>Daily job at {config.schedule} · {preferences.timeZone || detectedZone()} time zone</small>
+      </div>
+      <div className="push-hero-actions">
+        {subscribed ? <>
+          <button className="push-ghost" onClick={test}><Send size={15} /> Send test</button>
+          <button className="push-ghost danger" disabled={!!busy} onClick={disable}><X size={15} /> {busy === "disable" ? "Disabling..." : "Disable"}</button>
+        </> : <button className="push-enable" disabled={!connected || !supported || !config.available || !!busy} onClick={enable}><BellRing size={16} /> {busy === "enable" ? "Enabling..." : "Enable notifications"}</button>}
+      </div>
+    </div>
+    <div className="notification-options">
+      <label><span><strong>Recurring payment reminders</strong><small>Due day, one day overdue, and an optional advance reminder — for every schedule, weekly to yearly.</small></span><input type="checkbox" checked={preferences.recurringEnabled} onChange={event => update({ recurringEnabled: event.target.checked })} disabled={!connected} /></label>
+      <label className="notification-select-row"><span><strong>Remind me before the due date</strong><small>You’ll also get a due-day reminder if the payment is still unpaid.</small></span><select value={preferences.reminderDaysBefore} onChange={event => update({ reminderDaysBefore: Number(event.target.value) })} disabled={!connected || !preferences.recurringEnabled}><option value={0}>On due date only</option><option value={1}>1 day before</option><option value={3}>3 days before</option><option value={7}>7 days before</option></select></label>
+      <label><span><strong>Daily expense update</strong><small>Previous day’s recorded expenses, delivered at the daily job time.</small></span><input type="checkbox" checked={preferences.digestEnabled} onChange={event => update({ digestEnabled: event.target.checked })} disabled={!connected} /></label>
+      <label><span><strong>Show amounts in notifications</strong><small>Turn off to hide financial amounts on the lock screen.</small></span><input type="checkbox" checked={preferences.showAmounts} onChange={event => update({ showAmounts: event.target.checked })} disabled={!connected} /></label>
+      <label className="notification-select-row"><span><strong>Notification currency</strong><small>Formats amounts in reminders; it doesn’t convert your records.</small></span><select value={preferences.currency} onChange={event => update({ currency: event.target.value })} disabled={!connected}>{currencies.map(code => <option key={code} value={code}>{code}</option>)}</select></label>
+    </div>
+    <button className="outline-btn notification-save" onClick={save} disabled={!connected || !!busy}><Check size={15} /> {busy === "save" ? "Saving..." : "Save reminder preferences"}</button>
+    <div className="push-facts">
+      <span><Smartphone size={14} /><div><strong>Every device, its own opt-in</strong><small>Enable push separately on your phone and computer.</small></div></span>
+      <span><Clock3 size={14} /><div><strong>Sent once a day</strong><small>The Vercel cron delivers due-day, advance and digest alerts.</small></div></span>
+      <span><Coins size={14} /><div><strong>Amounts optional</strong><small>Hide figures from the lock screen any time.</small></div></span>
+    </div>
+    <div className="notification-foot"><ShieldCheck size={16} /><span>Permission is requested only when you press Enable. On iPhone/iPad (iOS 16.4+), add this PWA to the Home Screen and open it there before enabling push. Delivery requires HTTPS, VAPID setup, a working subscription and the production Vercel cron; no payment data ever leaves your account.</span></div>
+  </section>;
 }

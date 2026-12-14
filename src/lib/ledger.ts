@@ -1,5 +1,6 @@
 import type { FinanceData, RecordItem } from "./finance";
 import { isCreditPurchase, isOperatingTransaction } from "./liabilities";
+import { occurrencesInMonth, recurringMonthSummary } from "./recurrence";
 
 export const amount = (value: unknown) => Number(value) || 0;
 export type Allocation = { jarId: string; accountId: string; amount: number };
@@ -185,16 +186,14 @@ export function jarActivity(data: FinanceData, jarId: string): JarActivity[] {
   return [...transactions, ...assets, ...installments, ...sales, ...budgets, ...goals, ...jarTransferActivity(data, jarId)].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 }
 export function dueDateForMonth(recurring: RecordItem, month: string): string {
+  const occurrences = occurrencesInMonth(recurring, month);
+  if (occurrences.length) return occurrences[0];
   const [year, m] = month.split("-").map(Number);
   const lastDay = new Date(year, m, 0).getDate();
   return `${month}-${String(Math.max(1, Math.min(lastDay, amount(recurring.dayOfMonth) || 1))).padStart(2, "0")}`;
 }
 export function recurringStatus(recurring: RecordItem, data: FinanceData, month: string): "paid" | "upcoming" | "due" | "overdue" | "inactive" {
-  const due = dueDateForMonth(recurring, month);
-  if (recurring.active === "no" || (recurring.startDate && String(recurring.startDate) > due) || (recurring.endDate && String(recurring.endDate) < due)) return "inactive";
-  if (data.transactions.some(t => t.recurringId === recurring.id && String(t.date).startsWith(month))) return "paid";
-  const today = new Date().toISOString().slice(0, 10);
-  return due < today ? "overdue" : due === today ? "due" : "upcoming";
+  return recurringMonthSummary(recurring, data, month).status;
 }
 export function splitIncome(total: number, jars: RecordItem[]): Allocation[] {
   if (!jars.length) return [];

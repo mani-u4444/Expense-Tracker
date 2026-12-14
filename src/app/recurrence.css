@@ -1,0 +1,46 @@
+/* ---- Flexible recurring schedules ------------------------------------------------------------- */
+.freq-chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 10px;background:linear-gradient(135deg,#efebff,#e5f0ff);color:#6a5bd8;font:800 9px 'DM Sans',sans-serif;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
+.freq-chip svg{flex:none}
+.dark-app .freq-chip{background:#322e56;color:#b9aef7}
+
+/* Payment card grouping its due dates */
+.recurring-card{border:1px solid var(--line);background:var(--surface);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.recurring-card-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:15px 18px;border-bottom:1px dashed var(--line);background:linear-gradient(180deg,rgba(116,102,235,.035),transparent)}
+.recurring-card-head .recurring-info{min-width:200px}
+.recurring-card-amount{margin-left:auto;text-align:right}
+.recurring-card-amount>strong{font:800 15px 'Plus Jakarta Sans',sans-serif;display:block}
+.recurring-card-amount>small{color:var(--muted);font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+.recurring-card-head .recurring-actions{margin-left:0}
+.recurring-card.paused{opacity:.62}
+.recurring-occurrences{display:flex;flex-direction:column}
+.recurring-occurrence{display:flex;align-items:center;gap:14px;padding:12px 18px;flex-wrap:wrap}
+.recurring-occurrence+.recurring-occurrence{border-top:1px solid var(--line)}
+.recurring-occurrence .recurring-date{width:40px;height:40px;border-radius:10px}
+.recurring-occurrence .recurring-date strong{font-size:15px}
+.occurrence-label{min-width:0;flex:1}
+.occurrence-label strong{display:block;font-size:11.5px;font-weight:700}
+.occurrence-label small{color:var(--muted);font-size:10px}
+.recurring-occurrence>strong{font:800 13px 'Plus Jakarta Sans',sans-serif}
+.occurrence-empty{padding:14px 18px;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11.5px}
+.occurrence-empty svg{color:#a79cef;flex:none}
+.occurrence-empty strong{color:var(--text)}
+
+/* Frequency picker inside the add/edit form */
+.freq-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.freq-option{border:1px solid var(--line);background:var(--surface);border-radius:11px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font:700 10px 'DM Sans',sans-serif;color:#7c8698;transition:.18s;text-align:center}
+.freq-option svg{color:#a6aec2;transition:.18s}
+.freq-option:hover{border-color:#c9c2f1;color:var(--purple)}
+.freq-option.active{border-color:var(--purple);background:linear-gradient(160deg,rgba(116,102,235,.1),rgba(116,102,235,.03));color:var(--purple);box-shadow:0 5px 14px -6px rgba(116,102,235,.45)}
+.freq-option.active svg{color:var(--purple)}
+.freq-option small{font-size:8px;font-weight:600;color:#a3abbd}
+.freq-option.active small{color:#8d82df}
+.dark-app .freq-option{color:#8d97b5}
+.schedule-preview{display:flex;align-items:flex-start;gap:10px;border:1px dashed #d6cff6;background:linear-gradient(135deg,#f6f4ff,#f2f9ff);border-radius:11px;padding:12px 14px;font-size:11px;color:#6d6595;line-height:1.55}
+.schedule-preview svg{flex:none;margin-top:2px;color:#7b6cf0}
+.schedule-preview strong{color:#5b4fc9}
+.schedule-dates{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.schedule-dates span{background:#fff;border:1px solid #e3defa;border-radius:7px;padding:3px 8px;font-weight:700;font-size:10px;color:#6a5bd8}
+.dark-app .schedule-preview{background:#28244a;color:#b6aee8;border-color:#453d77}
+.dark-app .schedule-preview strong{color:#cfc6ff}
+.dark-app .schedule-dates span{background:#332d5c;border-color:#473e7d;color:#c3b8f6}
+@media(max-width:640px){.freq-grid{grid-template-columns:repeat(2,1fr)}.recurring-card-amount{margin-left:0;text-align:left}}

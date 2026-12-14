@@ -8,6 +8,7 @@ import { reverseProblem, transferProblem } from "@/lib/transfers";
 import { featuredIds } from "@/lib/featured";
 import { isHexColor, isThemeId } from "@/lib/themes";
 import { ICON_NAME, NAV_ICON_IDS } from "@/lib/nav-icons";
+import { FREQUENCIES } from "@/lib/recurrence";
 
 export const dynamic = "force-dynamic";
 
@@ -118,7 +119,12 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
       if (action === "create" && data.jars.length && loanAction !== "cardPayment") throw new Error("Choose a jar for this transaction.");
       if (!data.accounts.some(a => item.accountId ? a.id === item.accountId : a.name === item.account)) throw new Error("Choose a valid account.");
     }
-    if (item.recurringId && data.transactions.some(t => t.id !== item.id && t.recurringId === item.recurringId && String(t.date).slice(0, 7) === String(item.date).slice(0, 7))) throw new Error("This recurring payment was already recorded for that month.");
+    if (item.recurringId) {
+      const schedule = data.recurring.find(entry => entry.id === item.recurringId);
+      const monthly = !schedule || String(schedule.frequency || "monthly") === "monthly";
+      const clash = data.transactions.some(t => t.id !== item.id && t.recurringId === item.recurringId && (monthly ? String(t.date).slice(0, 7) === String(item.date).slice(0, 7) : String(t.date) === String(item.date)));
+      if (clash) throw new Error(monthly ? "This recurring payment was already recorded for that month." : "This recurring payment was already recorded for that date.");
+    }
   }
   if (entity === "debts") {
     if (!String(item.name || "").trim() || !["owe", "owed"].includes(String(item.type)) || amount(item.total) < 0 || amount(item.paid) < 0 || amount(item.paid) > amount(item.total)) throw new Error("Enter a name, direction and valid opening loan balance.");
@@ -241,7 +247,12 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
     if (accountCash(data, account) + (old ? amount(old.amount) : 0) + .001 < amount(item.amount)) throw new Error("Not enough cash in the mapped bank account for this installment.");
   }
   if (entity === "recurring") {
-    if (!String(item.name || "").trim() || amount(item.amount) <= 0 || amount(item.dayOfMonth) < 1 || amount(item.dayOfMonth) > 31 || !Number.isInteger(Number(item.dayOfMonth))) throw new Error("Enter a name, amount, and day of month (1–31).");
+    const meta = FREQUENCIES.find(entry => entry.id === String(item.frequency || "monthly")) || null;
+    if (!meta) throw new Error("Choose a valid payment schedule.");
+    if (!String(item.name || "").trim() || amount(item.amount) <= 0) throw new Error("Enter a name and amount for this payment.");
+    if (meta.kind === "months" && (amount(item.dayOfMonth) < 1 || amount(item.dayOfMonth) > 31 || !Number.isInteger(Number(item.dayOfMonth)))) throw new Error("Enter a name, amount, and day of month (1–31).");
+    if (meta.id === "customDays" && (!Number.isInteger(Number(item.intervalDays)) || Number(item.intervalDays) < 1 || Number(item.intervalDays) > 3650)) throw new Error("Choose an interval between 1 and 3650 days.");
+    if (meta.kind === "days" && !/^\d{4}-\d{2}-\d{2}$/.test(String(item.startDate || ""))) throw new Error("Choose the date of the first payment.");
     if (!data.jars.some(j => j.id === item.jarId)) throw new Error("Choose a jar with a mapped account for this payment.");
   }
 }

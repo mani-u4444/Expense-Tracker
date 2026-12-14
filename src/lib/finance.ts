@@ -12,7 +12,7 @@ export const sheets: Record<Entity, { name: string; columns: string[] }> = {
   creditCards: { name: "CreditCards", columns: ["id", "name", "limit", "openingBalance", "dueDay", "color", "createdAt"] },
   jars: { name: "Jars", columns: ["id", "name", "percent", "accountId", "color", "icon", "openingBalance", "createdAt"] },
   investments: { name: "Investments", columns: ["id", "name", "assetType", "jarId", "accountId", "quantity", "invested", "currentPrice", "purchaseDate", "priceDate", "priceHistory", "note", "createdAt", "quoteProvider", "symbol", "unit", "quoteCurrency", "valueMode", "chitMonthlyInstallment", "chitTotalMonths", "chitOpeningPaidMonths", "chitFaceValue", "chitDueDay"] },
-  recurring: { name: "Recurring", columns: ["id", "name", "amount", "category", "jarId", "dayOfMonth", "startDate", "endDate", "active", "note", "createdAt"] },
+  recurring: { name: "Recurring", columns: ["id", "name", "amount", "category", "jarId", "dayOfMonth", "startDate", "endDate", "active", "note", "createdAt", "frequency", "intervalDays"] },
   budgetTransfers: { name: "BudgetFunding", columns: ["id", "date", "jarId", "budgetId", "amount", "note", "createdAt"] },
   goalTransfers: { name: "GoalFunding", columns: ["id", "date", "jarId", "goalId", "amount", "note", "createdAt"] },
   chitContributions: { name: "ChitInstallments", columns: ["id", "investmentId", "jarId", "accountId", "date", "amount", "note", "createdAt"] },
@@ -111,8 +111,12 @@ export const demoData: FinanceData = {
     { id: "demo-chit-1", name: "Community savings chit", assetType: "Chit fund", jarId: "demo-jar-3", accountId: "a3", quantity: 1, invested: 100, currentPrice: 215, purchaseDate: dateInMonth(1, 1), priceDate: dateInMonth(20), priceHistory: JSON.stringify([{ date: dateInMonth(1, 1), price: 100 }, { date: dateInMonth(20), price: 215 }]), note: "Illustrative monthly chit fund", createdAt: "", quoteProvider: "", symbol: "", unit: "share", quoteCurrency: "USD", valueMode: "manual", chitMonthlyInstallment: 100, chitTotalMonths: 12, chitOpeningPaidMonths: 1, chitFaceValue: 1200, chitDueDay: 10 },
   ],
   recurring: [
-    { id: "demo-rec-1", name: "Internet & electricity", amount: 120, category: "Bills & utilities", jarId: "demo-jar-1", dayOfMonth: 16, startDate: dateInMonth(1, 3), endDate: "", active: "yes", note: "Monthly utilities", createdAt: "" },
-    { id: "demo-rec-2", name: "Streaming subscription", amount: 15, category: "Entertainment", jarId: "demo-jar-4", dayOfMonth: 25, startDate: dateInMonth(1, 2), endDate: "", active: "yes", note: "", createdAt: "" },
+    { id: "demo-rec-1", name: "Internet & electricity", amount: 120, category: "Bills & utilities", jarId: "demo-jar-1", dayOfMonth: 16, startDate: dateInMonth(1, 3), endDate: "", active: "yes", note: "Monthly utilities", createdAt: "", frequency: "monthly", intervalDays: "" },
+    { id: "demo-rec-2", name: "Streaming subscription", amount: 15, category: "Entertainment", jarId: "demo-jar-4", dayOfMonth: 25, startDate: dateInMonth(1, 2), endDate: "", active: "yes", note: "", createdAt: "", frequency: "monthly", intervalDays: "" },
+    { id: "demo-rec-3", name: "House cleaning", amount: 40, category: "Bills & utilities", jarId: "demo-jar-1", dayOfMonth: "", startDate: dateInMonth(6, 1), endDate: "", active: "yes", note: "Every two weeks", createdAt: "", frequency: "fortnightly", intervalDays: "" },
+    { id: "demo-rec-4", name: "Gym membership", amount: 11, category: "Health", jarId: "demo-jar-4", dayOfMonth: "", startDate: dateInMonth(4, 1), endDate: "", active: "yes", note: "Billed weekly", createdAt: "", frequency: "weekly", intervalDays: "" },
+    { id: "demo-rec-5", name: "Vehicle insurance", amount: 310, category: "Transport", jarId: "demo-jar-1", dayOfMonth: 9, startDate: dateInMonth(9, 5), endDate: "", active: "yes", note: "Half-yearly premium", createdAt: "", frequency: "halfYearly", intervalDays: "" },
+    { id: "demo-rec-6", name: "Cloud storage", amount: 30, category: "Bills & utilities", jarId: "demo-jar-4", dayOfMonth: 2, startDate: dateInMonth(2, 4), endDate: "", active: "yes", note: "Annual plan", createdAt: "", frequency: "yearly", intervalDays: "" },
   ],
   budgetTransfers: [
     { id: "demo-fund-1", date: dateInMonth(3), jarId: "demo-jar-1", budgetId: "b1", amount: 250, note: "Groceries & dining", createdAt: "" },

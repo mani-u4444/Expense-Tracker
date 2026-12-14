@@ -2,6 +2,7 @@ import type { FinanceData, RecordItem } from "./finance";
 import { accountCash, amount, budgetCarryIn, budgetRemaining, budgetSpent, flowTotal, goalSaved, investmentCostBasis, investmentRealizedProfit, investmentValueAt, jarAvailable, jarCash, recurringStatus } from "./ledger";
 import { cardOutstanding, debtOutstanding, isOperatingTransaction } from "./liabilities";
 import { analyze, chitInputsFromData, quickVerdict } from "./chit";
+import { frequencyLabel, nextOccurrence } from "./recurrence";
 
 /** What the assistant knows about the app itself. Keep in sync with the real screens. */
 export const APP_GUIDE = `dailywise is a personal-finance web app: money jars, accounts, budgets, savings goals, loans, credit cards, investments, chit funds and recurring bills. The user's data is synced to their private Supabase workspace.
@@ -20,7 +21,7 @@ DEBTS I OWE / MONEY LENT: loan records; principal is never counted as income or 
 CREDIT CARDS: limit, outstanding balance, due day; pay a card from a bank account.
 INVESTMENTS: gold, silver, mutual funds, stocks, crypto and more with manual or live prices (Gold-API, MFAPI.in, Finnhub/Twelve Data with your own free key under Settings). Sell records proceeds and realised gain. Purchases debit a jar and its account.
 CHIT FUNDS (Investments, asset type "Chit fund"): add monthly installments, record the payout, and use "Chit Intelligence" on a chit card to see which month to take an auction chit, profit/loss per month, reinvestment value, a walk-away bid and to record real auction results. The "Chit calculator" button works for a chit you have not joined.
-RECURRING PAYMENTS: bills/subscriptions with reminders; "Mark paid" creates the expense. Nothing is paid automatically.
+RECURRING PAYMENTS: bills/subscriptions with reminders; "Mark paid" creates the expense. Nothing is paid automatically. Each payment has a schedule: weekly, fortnightly (every 2 weeks), monthly, every 3 months, every 4 months, every N days (custom), half-yearly or yearly. Month-based schedules use the "due on day" of the month; day-based schedules count from the start date.
 REPORTS: income/expense, spending by category, cash flow.
 SETTINGS: account and cloud sync, notifications (push reminders), live price API keys, Excel import/export, display currency, dark mode, sidebar and mobile navigation order, and this AI assistant (choose a provider such as OpenAI, OpenRouter, Google AI Studio (Gemini), Groq, Mistral, DeepSeek, xAI, Together, Anthropic or any OpenAI-compatible service, paste its API key, pick a model, and choose whether your numbers are shared; keys for several providers can be saved and switched between).
 
@@ -79,7 +80,7 @@ export function financialContext(data: FinanceData, today: string, currency: str
       out.push(line);
     }
   }
-  const bills = data.recurring.filter(r => r.active !== "no").map(r => `${r.name} ${f(amount(r.amount))} (${recurringStatus(r, data, ym)})`);
+  const bills = data.recurring.filter(r => r.active !== "no").map(r => { const next = nextOccurrence(r, today); return `${r.name} ${f(amount(r.amount))} ${frequencyLabel(r)}${next ? `, next due ${next}` : ""} (${recurringStatus(r, data, ym)})`; });
   if (bills.length) out.push(`RECURRING PAYMENTS ${ym}: ${bills.join("; ")}`);
   const recent: RecordItem[] = [...data.transactions].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 40);
   out.push("RECENT TRANSACTIONS (date | type | amount | category | jar | note):\n" + (recent.map(t => `- ${t.date} | ${t.loanAction ? `${t.type}/${t.loanAction}` : t.type} | ${f(amount(t.amount))} | ${t.category || ""} | ${jarName(t.jarId)} | ${t.note || ""}`).join("\n") || "- none"));
