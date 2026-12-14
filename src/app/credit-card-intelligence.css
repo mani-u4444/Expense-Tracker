@@ -1,0 +1,250 @@
+/* ---- Intelligent Credit Card Calculator & Smart Payment Advisor -------------------------------
+ * Built on existing design tokens (--bg, --surface, --text, --muted, --line, --purple, --green,
+ * --shadow) and scoped under `.cci-*` so no existing styles are affected.
+ * --------------------------------------------------------------------------------------------- */
+
+.cci-tabs{display:inline-flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:4px;margin:0 0 20px;box-shadow:var(--shadow)}
+.cci-tabs button{border:0;background:transparent;color:var(--muted);padding:9px 15px;border-radius:8px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;gap:7px;transition:.16s;white-space:nowrap}
+.cci-tabs button:hover{color:var(--text)}
+.cci-tabs button.on{background:var(--purple);color:#fff;box-shadow:0 5px 12px color-mix(in srgb,var(--purple) 32%,transparent)}
+
+/* Inline advice strip on each credit card tile (mirrors .ci-advice) */
+.cci-advice{margin-top:11px;width:100%;display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:9px;padding:9px 11px;text-align:left;font-size:11px;font-weight:700;background:var(--bg);color:var(--muted);transition:.16s}
+.cci-advice:hover{border-color:color-mix(in srgb,var(--purple) 45%,var(--line));transform:translateY(-1px)}
+.cci-advice.good{background:#27b48f18;border-color:#27b48f40;color:#1f9a79}
+.cci-advice.info{background:color-mix(in srgb,var(--purple) 9%,transparent);border-color:color-mix(in srgb,var(--purple) 26%,transparent);color:var(--purple)}
+.cci-advice.warn{background:#d98a1c16;border-color:#d98a1c45;color:#b87310}
+.cci-advice.danger{background:#d4534f16;border-color:#d4534f45;color:#c24440}
+.cci-advice span:nth-child(2){flex:1;line-height:1.35}
+.dark-app .cci-advice.warn{color:#f2b85b}
+.dark-app .cci-advice.danger{color:#f4908c}
+.dark-app .cci-advice.good{color:#66d6b5}
+
+/* Workspace root */
+.cci-root{display:flex;flex-direction:column;gap:20px}
+.cci-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:13px 16px;box-shadow:var(--shadow)}
+.cci-toolbar-left{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:1;min-width:220px}
+.cci-toolbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cci-source-select,.cci-currency-select{height:36px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;padding:0 10px;font-size:12px;font-weight:700;outline:0}
+.cci-source-select:focus,.cci-currency-select:focus{border-color:var(--purple)}
+.cci-source-label{font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.6px;text-transform:uppercase;display:inline-flex;align-items:center;gap:5px}
+.cci-estimate-pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:5px 10px;background:color-mix(in srgb,var(--purple) 10%,transparent);color:var(--purple);font-size:10px;font-weight:800;letter-spacing:.4px}
+
+/* Verdict hero banner */
+.cci-verdict{position:relative;overflow:hidden;border-radius:15px;padding:20px 22px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow)}
+.cci-verdict::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--purple)}
+.cci-verdict.good{border-color:#27b48f50;background:linear-gradient(125deg,#27b48f14,var(--surface) 60%)}
+.cci-verdict.good::before{background:#27b48f}
+.cci-verdict.smart{border-color:color-mix(in srgb,var(--purple) 40%,transparent);background:linear-gradient(125deg,color-mix(in srgb,var(--purple) 10%,transparent),var(--surface) 60%)}
+.cci-verdict.warn{border-color:#d98a1c55;background:linear-gradient(125deg,#d98a1c14,var(--surface) 60%)}
+.cci-verdict.warn::before{background:#d98a1c}
+.cci-verdict.danger{border-color:#d4534f55;background:linear-gradient(125deg,#d4534f14,var(--surface) 60%)}
+.cci-verdict.danger::before{background:#d4534f}
+.cci-verdict-head{display:flex;align-items:center;gap:8px;font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase}
+.cci-verdict.good .cci-verdict-head{color:#1f9a79}
+.cci-verdict.smart .cci-verdict-head{color:var(--purple)}
+.cci-verdict.warn .cci-verdict-head{color:#b87310}
+.cci-verdict.danger .cci-verdict-head{color:#c24440}
+.dark-app .cci-verdict.warn .cci-verdict-head{color:#f2b85b}
+.dark-app .cci-verdict.danger .cci-verdict-head{color:#f4908c}
+.cci-verdict h3{margin:7px 0 11px;font:800 19px/1.3 'Plus Jakarta Sans',sans-serif;letter-spacing:-.4px;color:var(--text)}
+.cci-verdict ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:12.5px;line-height:1.55;color:var(--text)}
+.cci-verdict-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+
+/* Validation notices */
+.cci-issues{display:grid;gap:8px}
+.cci-issue{display:flex;align-items:flex-start;gap:9px;border-radius:10px;padding:10px 13px;font-size:12px;line-height:1.5}
+.cci-issue svg{flex:none;margin-top:2px}
+.cci-issue.error{border:1px solid #d4534f55;background:#d4534f14;color:#b83e3a}
+.cci-issue.warn{border:1px solid #d98a1c4d;background:#d98a1c12;color:#9d6310}
+.dark-app .cci-issue.error{color:#f49894}
+.dark-app .cci-issue.warn{color:#f2be6b}
+.cci-issue button{margin-left:auto;border:1px solid currentColor;background:transparent;color:inherit;border-radius:7px;padding:4px 9px;font-size:11px;font-weight:800;white-space:nowrap}
+
+/* 5-metric balance distinction strip */
+.cci-summary-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.cci-kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 15px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:5px;min-width:0}
+.cci-kpi small{font-size:10px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--muted)}
+.cci-kpi strong{font:800 18px/1.2 'Plus Jakarta Sans',sans-serif;letter-spacing:-.4px;font-variant-numeric:tabular-nums;color:var(--text);overflow-wrap:anywhere}
+.cci-kpi span{font-size:10.5px;color:var(--muted);line-height:1.35}
+.cci-kpi.accent{border-color:color-mix(in srgb,var(--purple) 38%,transparent);background:color-mix(in srgb,var(--purple) 5%,var(--surface))}
+.cci-kpi.danger strong{color:#d4534f}
+.cci-kpi.good strong{color:#1f9a79}
+
+/* Two-column main workspace: inputs left, interactive advisor right on wide screens */
+.cci-main-grid{display:grid;grid-template-columns:minmax(330px,430px) minmax(0,1fr);gap:20px;align-items:start}
+.cci-panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:19px 20px;box-shadow:var(--shadow);min-width:0;display:flex;flex-direction:column;gap:14px}
+.cci-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.cci-panel-head h3{margin:0;font:800 14.5px 'Plus Jakarta Sans',sans-serif;letter-spacing:-.25px;display:flex;align-items:center;gap:7px}
+.cci-panel-head p{margin:4px 0 0;font-size:11.5px;color:var(--muted);line-height:1.45}
+.cci-stack{display:flex;flex-direction:column;gap:18px;min-width:0}
+
+/* Input form helpers */
+.cci-fieldset{display:flex;flex-direction:column;gap:11px;border-top:1px solid var(--line);padding-top:13px}
+.cci-fieldset:first-of-type{border-top:0;padding-top:0}
+.cci-fieldset-title{font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--purple);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cci-inline-btn{border:0;background:none;color:var(--purple);font-size:10.5px;font-weight:800;padding:0;text-decoration:underline;text-underline-offset:2px}
+.cci-rate-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+.cci-seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px;height:40px}
+.cci-seg button{border:0;background:transparent;color:var(--muted);padding:0 10px;border-radius:6px;font-size:11px;font-weight:800;white-space:nowrap}
+.cci-seg button.on{background:var(--surface);color:var(--purple);box-shadow:0 1px 4px rgba(20,26,56,.1)}
+.cci-rate-hint{font-size:10.5px;color:var(--muted);margin-top:-4px}
+.cci-check{display:flex;gap:9px;align-items:flex-start;font-size:12px;line-height:1.45;color:var(--text);cursor:pointer}
+.cci-check input{margin-top:2px;accent-color:var(--purple);flex:none}
+.cci-details{border:1px solid var(--line);border-radius:11px;padding:11px 13px;background:var(--bg)}
+.cci-details summary{cursor:pointer;font-size:12px;font-weight:800;color:var(--text);display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none}
+.cci-details summary::-webkit-details-marker{display:none}
+.cci-details[open] summary{margin-bottom:12px;padding-bottom:9px;border-bottom:1px solid var(--line)}
+.cci-details-body{display:flex;flex-direction:column;gap:11px}
+
+/* Utilization gauge */
+.cci-util{display:flex;flex-direction:column;gap:7px;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:12px 14px}
+.cci-util-top{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;gap:8px}
+.cci-util-top strong{font-variant-numeric:tabular-nums}
+.cci-util-bar{position:relative;height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.cci-util-fill{position:absolute;inset:0 auto 0 0;border-radius:99px;transition:width .25s ease}
+.cci-util-after{position:absolute;top:0;bottom:0;left:0;border-radius:99px;background:var(--purple);opacity:.85;transition:width .25s ease}
+.cci-util-mark{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--text);opacity:.35;left:30%}
+.cci-util-legend{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);flex-wrap:wrap;gap:6px}
+
+/* 3 Recommendation cards */
+.cci-rec-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.cci-rec{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--surface);display:flex;flex-direction:column;gap:10px;transition:.18s;position:relative}
+.cci-rec.danger{border-color:#d4534f40}
+.cci-rec.smart{border-color:color-mix(in srgb,var(--purple) 50%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--purple) 6%,var(--surface)),var(--surface));box-shadow:0 10px 24px -14px color-mix(in srgb,var(--purple) 55%,transparent)}
+.cci-rec.best{border-color:#27b48f55;background:linear-gradient(180deg,#27b48f0f,var(--surface))}
+.cci-rec-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cci-rec-top h4{margin:0;font:800 13px 'Plus Jakarta Sans',sans-serif}
+.cci-badge{font-size:9.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.cci-badge.danger{background:#d4534f1c;color:#c24440}
+.cci-badge.smart{background:color-mix(in srgb,var(--purple) 15%,transparent);color:var(--purple)}
+.cci-badge.best{background:#27b48f22;color:#1f9a79}
+.cci-badge.warn{background:#d98a1c20;color:#b87310}
+.dark-app .cci-badge.danger{color:#f49894}
+.dark-app .cci-badge.best{color:#6be0be}
+.dark-app .cci-badge.warn{color:#f2be6b}
+.cci-rec-amount{font:800 24px/1.1 'Plus Jakarta Sans',sans-serif;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+.cci-rec-date{font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+.cci-rec-headline{font-size:11.5px;line-height:1.45;color:var(--text);margin:0;font-weight:600}
+.cci-rec ul{margin:0;padding-left:16px;display:grid;gap:5px;font-size:11px;line-height:1.45;color:var(--muted);flex:1}
+.cci-rec .outline-btn,.cci-rec .primary-btn{width:100%;margin-top:4px;height:35px;font-size:11px}
+
+/* Interactive What-If slider panel */
+.cci-slider-box{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:15px 16px;display:flex;flex-direction:column;gap:12px}
+.cci-slider-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cci-slider-head strong{font:800 22px 'Plus Jakarta Sans',sans-serif;color:var(--purple);font-variant-numeric:tabular-nums}
+.cci-slider-head span{font-size:11.5px;color:var(--muted)}
+.cci-range{width:100%;accent-color:var(--purple);cursor:pointer;height:6px}
+.cci-slider-ticks{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cci-quick-pills{display:flex;gap:6px;flex-wrap:wrap}
+.cci-quick-pills button{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:5px 11px;font-size:11px;font-weight:700;transition:.15s}
+.cci-quick-pills button:hover{border-color:var(--purple);color:var(--purple)}
+.cci-quick-pills button.on{border-color:var(--purple);background:var(--purple);color:#fff}
+
+/* Live outcome strip under slider */
+.cci-outcome-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.cci-outcome{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.cci-outcome small{display:block;font-size:10px;color:var(--muted);font-weight:700}
+.cci-outcome strong{display:block;font:800 15px 'Plus Jakarta Sans',sans-serif;margin-top:3px;font-variant-numeric:tabular-nums}
+.cci-outcome em{display:block;font-style:normal;font-size:10px;color:var(--muted);margin-top:2px}
+
+/* Scenario detail tabs */
+.cci-scen-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.cci-scen-tabs button{border:1px solid var(--line);background:var(--bg);color:var(--muted);border-radius:9px;padding:7px 12px;font-size:11.5px;font-weight:800;transition:.15s}
+.cci-scen-tabs button.on{border-color:var(--purple);background:color-mix(in srgb,var(--purple) 11%,var(--surface));color:var(--purple)}
+.cci-scen-body{border:1px solid var(--line);border-radius:12px;padding:15px 16px;background:var(--bg);display:grid;gap:12px}
+.cci-scen-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.cci-scen-metric{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:10px 11px}
+.cci-scen-metric small{display:block;font-size:10px;color:var(--muted);font-weight:700}
+.cci-scen-metric b{display:block;font-size:14px;margin-top:3px;font-variant-numeric:tabular-nums}
+.cci-scen-explain{margin:0;font-size:12.5px;line-height:1.6;color:var(--text)}
+
+/* Breakdown list */
+.cci-breakdown{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cci-kv{border:1px solid var(--line);border-radius:11px;padding:13px 14px;background:var(--bg);display:grid;gap:7px;font-size:12px}
+.cci-kv h4{margin:0 0 3px;font:800 11.5px 'Plus Jakarta Sans',sans-serif;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+.cci-kv>div{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.cci-kv b{font-variant-numeric:tabular-nums}
+.cci-kv .total{border-top:1px solid var(--line);padding-top:7px;margin-top:2px;font-weight:800;font-size:13px}
+
+/* Comparison table */
+.cci-tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:11px}
+.cci-table{width:100%;min-width:740px;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.cci-table th{background:var(--bg);color:var(--muted);font-size:10.5px;text-align:right;padding:10px;font-weight:800;letter-spacing:.3px;white-space:nowrap}
+.cci-table td{padding:9px 10px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
+.cci-table th:first-child,.cci-table td:first-child{text-align:left}
+.cci-table tbody tr{cursor:pointer;transition:background .12s}
+.cci-table tbody tr:hover td{background:color-mix(in srgb,var(--purple) 5%,transparent)}
+.cci-table tr.active td{background:color-mix(in srgb,var(--purple) 10%,transparent);font-weight:700}
+.cci-table tr.best-row td{background:#27b48f0f}
+.cci-row-tag{display:inline-block;margin-left:6px;font-size:9px;font-weight:800;border-radius:999px;padding:2px 7px;background:var(--bg);color:var(--muted);text-transform:uppercase}
+.cci-row-tag.min{background:#d4534f1a;color:#c24440}
+.cci-row-tag.smart{background:color-mix(in srgb,var(--purple) 16%,transparent);color:var(--purple)}
+.cci-row-tag.best{background:#27b48f22;color:#1f9a79}
+.cci-row-tag.plan{background:#5fa9ef22;color:#2f7bc4}
+
+/* Charts */
+.cci-charts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cci-chart-box{height:245px;width:100%;margin-top:4px}
+.cci-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);font-weight:600}
+.cci-legend span{display:inline-flex;align-items:center;gap:6px}
+.cci-legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
+
+/* Insights */
+.cci-insights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.cci-insight{display:flex;gap:11px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:13px 14px;background:var(--surface)}
+.cci-insight-icon{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none}
+.cci-insight.danger{border-color:#d4534f40;background:#d4534f0c}
+.cci-insight.danger .cci-insight-icon{background:#d4534f20;color:#c24440}
+.cci-insight.warn{border-color:#d98a1c40;background:#d98a1c0c}
+.cci-insight.warn .cci-insight-icon{background:#d98a1c20;color:#b87310}
+.cci-insight.good{border-color:#27b48f40;background:#27b48f0c}
+.cci-insight.good .cci-insight-icon{background:#27b48f22;color:#1f9a79}
+.cci-insight.info{border-color:color-mix(in srgb,var(--purple) 30%,transparent);background:color-mix(in srgb,var(--purple) 5%,transparent)}
+.cci-insight.info .cci-insight-icon{background:color-mix(in srgb,var(--purple) 15%,transparent);color:var(--purple)}
+.cci-insight strong{display:block;font-size:12.5px;font-weight:800;margin-bottom:4px;line-height:1.35}
+.cci-insight p{margin:0;font-size:11.5px;line-height:1.5;color:var(--muted)}
+.dark-app .cci-insight.danger .cci-insight-icon{color:#f49894}
+.dark-app .cci-insight.warn .cci-insight-icon{color:#f2be6b}
+.dark-app .cci-insight.good .cci-insight-icon{color:#6be0be}
+
+/* Transaction list inside calculator */
+.cci-tx-list{display:grid;gap:6px;max-height:220px;overflow-y:auto}
+.cci-tx-row{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:11.5px}
+.cci-tx-row>div{flex:1;min-width:0}
+.cci-tx-row strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cci-tx-row small{color:var(--muted);font-size:10px}
+.cci-tx-row b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.cci-tx-row button{border:0;background:none;color:#d4534f;padding:3px;display:grid;place-items:center}
+
+/* Assumptions & disclaimer */
+.cci-assumptions{margin:0;padding-left:18px;display:grid;gap:6px;font-size:11.5px;line-height:1.55;color:var(--muted)}
+.cci-disclaimer{font-size:11px;color:var(--muted);line-height:1.55;margin:0;text-align:center}
+
+.cci-pos{color:#1f9a79!important}
+.cci-neg{color:#d4534f!important}
+.dark-app .cci-pos{color:#66d6b5!important}
+.dark-app .cci-neg{color:#f4908c!important}
+
+/* Wide modal support */
+.modal-card.cci-modal{width:min(100%,1160px);max-height:min(94vh,920px)}
+
+/* Responsive */
+@media(max-width:1180px){
+  .cci-main-grid{grid-template-columns:1fr}
+  .cci-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  .cci-rec-grid,.cci-charts,.cci-breakdown,.cci-insights{grid-template-columns:1fr}
+  .cci-outcome-grid,.cci-scen-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  .cci-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cci-panel{padding:15px}
+  .cci-verdict{padding:16px}
+  .cci-verdict h3{font-size:16px}
+  .cci-rec-amount{font-size:21px}
+  .cci-tabs{width:100%}
+  .cci-tabs button{flex:1;justify-content:center;padding:8px 10px;font-size:11px}
+  .cci-toolbar{padding:11px 12px}
+}
