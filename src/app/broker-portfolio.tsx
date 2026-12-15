@@ -97,7 +97,7 @@ export default function BrokerPortfolioWorkspace({ connected, say, onAddManualMf
   const [connections, setConnections] = useState<BrokerConnectionPublic[]>([]);
   const [snapshots, setSnapshots] = useState<BrokerSnapshot[]>([]);
   const [liveTicks, setLiveTicks] = useState<QuoteTick[]>([]);
-  const [demoOverride, setDemoOverride] = useState(!connected);
+  const [demoOverride, setDemoOverride] = useState(false);
   const [demoSeed] = useState(() => buildDemoBrokerState(new Date()));
 
   const [subTab, setSubTab] = useState<SubTab>("holdings");

@@ -2,14 +2,15 @@
 
 import "./new-features.css";
 import { useState } from "react";
-import { ArrowLeftRight, X } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Trash2, X } from "lucide-react";
 import { accountCash, amount, jarAvailable, jarCash } from "@/lib/ledger";
 import { reverseProblem, transferProblem } from "@/lib/transfers";
+import { formatMoney } from "@/lib/format";
 import type { Entity, FinanceData, RecordItem } from "@/lib/finance";
 
 type Commit = (entity: Entity, action: "create" | "update" | "delete", item: RecordItem) => Promise<void>;
 type Common = { data: FinanceData; currency: string; commit: Commit; say: (message: string) => void };
-const money = (value: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value || 0);
+const money = (value: number, currency: string) => formatMoney(value, currency);
 const dayLabel = (date: string) => { const d = new Date(`${date}T12:00:00`); return isNaN(d.getTime()) ? date : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
 const iso = () => new Date().toISOString().slice(0, 10);
 
@@ -76,27 +77,148 @@ export function JarTransferButton(props: Common) {
   return <><button className="outline-btn" disabled={props.data.jars.length < 2} onClick={() => setOpen(true)}><ArrowLeftRight size={16} /> Transfer</button>{open && <TransferDialog {...props} onClose={() => setOpen(false)} />}</>;
 }
 
-export function JarTransfersPanel({ data, currency, commit, say }: Common) {
-  const [busy, setBusy] = useState("");
-  const rows = [...(data.jarTransfers ?? [])].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 8);
-  if (!rows.length) return null;
-  async function reverse(row: RecordItem) {
-    const problem = reverseProblem(data, row);
-    if (problem) return say(problem);
-    if (!window.confirm(`Reverse this ${money(amount(row.amount), currency)} ${row.kind === "accountMove" ? "balance move" : "transfer"}? Balances go back to how they were.`)) return;
-    setBusy(String(row.id));
-    try { await commit("jarTransfers", "delete", row); say("Transfer reversed."); }
-    catch (error) { say(error instanceof Error ? error.message : "Could not reverse the transfer."); }
-    finally { setBusy(""); }
+/** Confirmation modal for deleting a jar-to-jar transfer or account balance move, with live balance preview. */
+export function DeleteTransferDialog({ data, currency, commit, say, transfer, onClose }: Common & { transfer: RecordItem; onClose: () => void }) {
+  const [deleting, setDeleting] = useState(false);
+  const isMove = transfer.kind === "accountMove";
+  const value = amount(transfer.amount);
+  const fromJar = data.jars.find(jar => jar.id === transfer.fromJarId);
+  const toJar = data.jars.find(jar => jar.id === transfer.toJarId);
+  const fromAccount = data.accounts.find(account => account.id === transfer.fromAccountId);
+  const toAccount = data.accounts.find(account => account.id === transfer.toAccountId);
+  const cross = transfer.fromAccountId !== transfer.toAccountId;
+  const warning = reverseProblem(data, transfer);
+  const without: FinanceData = { ...data, jarTransfers: (data.jarTransfers ?? []).filter(row => row.id !== transfer.id) };
+
+  async function confirmDelete() {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      await commit("jarTransfers", "delete", transfer);
+      say(`${isMove ? "Balance move" : "Jar transfer"} of ${money(value, currency)} deleted successfully.`);
+      onClose();
+    } catch (error) {
+      say(error instanceof Error ? error.message : "Could not delete the transfer.");
+    } finally {
+      setDeleting(false);
+    }
   }
+
+  return (
+    <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !deleting) onClose(); }}>
+      <div className="modal-card" role="dialog" aria-modal="true" aria-label={`Delete ${isMove ? "balance move" : "jar transfer"}`}>
+        <div className="modal-header">
+          <div>
+            <span className="eyebrow">DELETE {isMove ? "BALANCE MOVE" : "TRANSFER"}</span>
+            <h2>Delete this {isMove ? "balance move" : "transfer"}?</h2>
+          </div>
+          <button className="icon-button" aria-label="Close" onClick={onClose} disabled={deleting}><X size={21} /></button>
+        </div>
+        <div className="modal-body">
+          <div className="nf-box">
+            <div>
+              <span>{isMove ? "Jar" : "Route"}</span>
+              <b>{isMove ? `${fromJar?.name || "Jar"} (${fromAccount?.name || "Account"} → ${toAccount?.name || "Account"})` : `${fromJar?.name || "Jar"} → ${toJar?.name || "Jar"}`}</b>
+            </div>
+            <div><span>Amount</span><b>{money(value, currency)}</b></div>
+            <div><span>Date</span><b>{dayLabel(String(transfer.date))}</b></div>
+            {transfer.note && <div><span>Note</span><b>{String(transfer.note)}</b></div>}
+          </div>
+
+          <div className="nf-box" aria-label="Updated balances after deletion">
+            <span className="nf-sub" style={{ borderTop: 0, paddingTop: 0, fontWeight: 700, color: "var(--text)" }}>Balances after deleting</span>
+            {!isMove && fromJar && (
+              <div>
+                <span>{fromJar.name} (jar)</span>
+                <span><b>{money(jarCash(data, String(fromJar.id)), currency)}</b> → <b className="ci-pos">{money(jarCash(without, String(fromJar.id)), currency)}</b></span>
+              </div>
+            )}
+            {!isMove && toJar && (
+              <div>
+                <span>{toJar.name} (jar)</span>
+                <span><b>{money(jarCash(data, String(toJar.id)), currency)}</b> → <b className={jarCash(without, String(toJar.id)) < 0 ? "ci-neg" : ""}>{money(jarCash(without, String(toJar.id)), currency)}</b></span>
+              </div>
+            )}
+            {cross && fromAccount && (
+              <div>
+                <span>{fromAccount.name} (account)</span>
+                <span><b>{money(accountCash(data, fromAccount), currency)}</b> → <b className="ci-pos">{money(accountCash(without, fromAccount), currency)}</b></span>
+              </div>
+            )}
+            {cross && toAccount && (
+              <div>
+                <span>{toAccount.name} (account)</span>
+                <span><b>{money(accountCash(data, toAccount), currency)}</b> → <b className={accountCash(without, toAccount) < 0 ? "ci-neg" : ""}>{money(accountCash(without, toAccount), currency)}</b></span>
+              </div>
+            )}
+          </div>
+
+          {warning && (
+            <div className="nf-warn-box" role="alert">
+              <AlertTriangle size={16} />
+              <span>{warning}</span>
+            </div>
+          )}
+          <p className="nf-note">This permanently removes the transfer record and restores the affected balances. It does not touch your income or expense history.</p>
+        </div>
+        <div className="modal-footer">
+          <button className="cancel-btn" onClick={onClose} disabled={deleting}>Cancel</button>
+          <button className="nf-danger-btn" onClick={confirmDelete} disabled={deleting}>
+            <Trash2 size={15} /> {deleting ? "Deleting..." : warning ? "Delete anyway" : "Delete transfer"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function JarTransfersPanel({ data, currency, commit, say }: Common) {
+  const [showAll, setShowAll] = useState(false);
+  const [target, setTarget] = useState<RecordItem | null>(null);
+  const allRows = [...(data.jarTransfers ?? [])].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt)));
+  if (!allRows.length) return null;
+  const rows = showAll ? allRows : allRows.slice(0, 8);
   const jarName = (id: unknown) => data.jars.find(jar => jar.id === id)?.name || "jar";
   const accountName = (id: unknown) => data.accounts.find(account => account.id === id)?.name || "account";
-  return <section className="panel settings-panel" aria-label="Recent jar transfers"><div className="nf-panel-head"><div><h2>Recent transfers</h2><p>Money moved between jars, and jar balances moved to a new account.</p></div></div><div className="nf-list">{rows.map(row => <div className="nf-row" key={row.id}>
-    <span className="nf-ico"><ArrowLeftRight size={16} /></span>
-    <div className="nf-main"><strong>{row.kind === "accountMove" ? `${jarName(row.fromJarId)}: ${accountName(row.fromAccountId)} → ${accountName(row.toAccountId)}` : `${jarName(row.fromJarId)} → ${jarName(row.toJarId)}`}</strong><small>{dayLabel(String(row.date))}{row.kind !== "accountMove" && row.fromAccountId !== row.toAccountId ? " · moved between accounts" : ""}{row.note ? ` · ${row.note}` : ""}</small></div>
-    <b>{money(amount(row.amount), currency)}</b>
-    <button className="nf-link" disabled={busy === String(row.id)} onClick={() => reverse(row)}>Reverse</button>
-  </div>)}</div></section>;
+  return (
+    <>
+      <section className="panel settings-panel" aria-label="Jar transfers">
+        <div className="nf-panel-head">
+          <div>
+            <h2>Jar transfers <span className="nf-count-pill">{allRows.length}</span></h2>
+            <p>Money moved between jars, and jar balances moved to a new account. Delete any entry to undo it.</p>
+          </div>
+          {allRows.length > 8 && (
+            <button type="button" className="subtle-link" onClick={() => setShowAll(v => !v)}>
+              {showAll ? "Show recent" : `Show all (${allRows.length})`}
+            </button>
+          )}
+        </div>
+        <div className="nf-list">
+          {rows.map(row => (
+            <div className="nf-row" key={row.id}>
+              <span className="nf-ico"><ArrowLeftRight size={16} /></span>
+              <div className="nf-main">
+                <strong>{row.kind === "accountMove" ? `${jarName(row.fromJarId)}: ${accountName(row.fromAccountId)} → ${accountName(row.toAccountId)}` : `${jarName(row.fromJarId)} → ${jarName(row.toJarId)}`}</strong>
+                <small>{dayLabel(String(row.date))}{row.kind !== "accountMove" && row.fromAccountId !== row.toAccountId ? " · moved between accounts" : ""}{row.note ? ` · ${row.note}` : ""}</small>
+              </div>
+              <b style={{ fontVariantNumeric: "tabular-nums" }}>{money(amount(row.amount), currency)}</b>
+              <button
+                type="button"
+                className="nf-delete-btn"
+                title={`Delete ${row.kind === "accountMove" ? "balance move" : "transfer"}`}
+                aria-label={`Delete ${row.kind === "accountMove" ? "balance move" : "transfer"} of ${money(amount(row.amount), currency)}`}
+                onClick={() => setTarget(row)}
+              >
+                <Trash2 size={14} /> <span>Delete</span>
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+      {target && <DeleteTransferDialog data={data} currency={currency} commit={commit} say={say} transfer={target} onClose={() => setTarget(null)} />}
+    </>
+  );
 }
 
 /** Yes/No question shown in the jar form when its mapped account is changed. */

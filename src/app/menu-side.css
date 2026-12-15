@@ -1,0 +1,227 @@
+/* ---- Switchable Menu Side (Left default / Right mirrored) ------------------------------------
+ * When the sidebar moves to the right side, opposite-edge entities (profile menu, notification
+ * bell/popover, topbar controls, floating AI assistant, toast stack, and desktop settings nav)
+ * flip smoothly to the opposite side.
+ * --------------------------------------------------------------------------------------------- */
+
+/* 1. Main shell: place sidebar on the right and mirror the ambient top glow */
+:is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell){
+  flex-direction:row-reverse;
+  background:radial-gradient(ellipse at 18% -7%,color-mix(in srgb,var(--purple) 12%,transparent),transparent 38%),var(--bg);
+}
+
+/* Subtle inner divider on the sidebar facing the workspace */
+:is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .sidebar{
+  border-left:1px solid rgba(255,255,255,.06);
+}
+
+/* 2. Mobile slide-out drawer opens from the right edge */
+@media(max-width:760px){
+  :is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .sidebar{
+    left:auto;
+    right:0;
+    transform:translateX(100%);
+  }
+  :is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .sidebar.sidebar-open{
+    transform:translateX(0);
+  }
+}
+
+/* 3. Topbar: flip groups so Profile, Bell & actions sit on the LEFT (opposite the right menu),
+ *    and the breadcrumb + mobile hamburger sit on the RIGHT (adjacent to the right menu). */
+:is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .topbar{
+  flex-direction:row-reverse;
+}
+/* Reverse items inside .topbar-right so Profile anchors at the far-left outer corner */
+:is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .topbar-right{
+  flex-direction:row-reverse;
+}
+/* Keep "Workspace > Section" reading naturally LTR, while placing the mobile hamburger at the far right edge */
+:is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .topbar-left .menu-toggle{
+  order:2;
+}
+
+/* 4. Profile dropdown: anchor to the left edge so it never clips off-screen */
+.profile-dropdown{width:min(288px,calc(100vw - 26px))}
+:is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .profile-dropdown{
+  right:auto;
+  left:0;
+  transform-origin:top left;
+}
+
+/* 5. Notification Center popover: anchor to the left on desktop/tablet (mobile stays bottom sheet) */
+@media(min-width:641px){
+  :is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .nc-popover{
+    right:auto;
+    left:-6px;
+    transform-origin:top left;
+  }
+}
+
+/* 6. Floating AI Assistant bot: move from bottom-right to bottom-left */
+:is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .ai-fab-root{
+  right:auto;
+  left:24px;
+  align-items:flex-start;
+}
+:is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .ai-window{
+  transform-origin:bottom left;
+}
+:is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .ai-fab-tip{
+  right:auto;
+  left:68px;
+}
+:is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .ai-fab-dot{
+  right:auto;
+  left:2px;
+}
+@media(max-width:760px){
+  :is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .ai-fab-root{
+    right:auto;
+    left:16px;
+  }
+  :is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .ai-fab-root.is-open{
+    inset:0;
+    left:0;
+    right:0;
+    bottom:0;
+    align-items:stretch;
+  }
+  :is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .ai-fab-root.is-open .ai-window{
+    left:0;
+    right:0;
+  }
+}
+
+/* 7. Toast stack: move from top-right to top-left on desktop so it never overlaps the right menu */
+@media(min-width:761px){
+  :is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .toast-stack,
+  .toast-stack.toast-left{
+    right:auto;
+    left:22px;
+  }
+}
+:is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .toast-card.toast-leaving,
+.toast-stack.toast-left .toast-card.toast-leaving{
+  animation-name:toast-out-left;
+}
+@keyframes toast-out-left{
+  to{opacity:0;transform:translateX(-34px) scale(.95)}
+}
+
+/* 8. Settings category sidebar: mirror to the right on desktop to match the main menu */
+@media(min-width:821px){
+  :is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .settings-layout{
+    grid-template-columns:minmax(0,1fr) 296px;
+  }
+  :is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .settings-nav{
+    order:2;
+  }
+}
+@media(min-width:821px) and (max-width:1020px){
+  :is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .settings-layout{
+    grid-template-columns:minmax(0,1fr) 250px;
+  }
+}
+
+/* 9. Theme preview swatches mirror their tiny sidebar indicator */
+:is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .theme-preview i{
+  left:auto;
+  right:0;
+}
+:is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .theme-preview b,
+:is(.app-shell.menu-right, html[data-menu-side="right"] .app-shell) .theme-preview em{
+  left:11%;
+}
+
+/* 10. Menu position visual picker in Settings -> Appearance & display */
+.menu-side-field{
+  flex-direction:column!important;
+  align-items:stretch!important;
+  gap:11px!important;
+}
+.menu-side-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+.menu-side-card{
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  padding:10px;
+  border:1.5px solid var(--line);
+  border-radius:13px;
+  background:var(--surface);
+  color:var(--text);
+  text-align:left;
+  transition:.18s;
+  cursor:pointer;
+}
+.menu-side-card:hover{
+  border-color:color-mix(in srgb,var(--purple) 45%,var(--line));
+  transform:translateY(-1px);
+}
+.menu-side-card.on{
+  border-color:var(--purple);
+  background:color-mix(in srgb,var(--purple) 6%,var(--surface));
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--purple) 16%,transparent);
+}
+.menu-side-wire{
+  position:relative;
+  display:flex;
+  height:56px;
+  border-radius:9px;
+  overflow:hidden;
+  border:1px solid var(--line);
+  background:var(--bg);
+}
+.menu-side-wire.right{flex-direction:row-reverse}
+.msw-rail{
+  width:24%;
+  background:linear-gradient(180deg,#1c2240,#151a32);
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  padding:8px 5px;
+}
+.msw-rail i{display:block;height:3px;border-radius:2px;background:rgba(255,255,255,.32)}
+.msw-rail i:first-child{background:var(--purple);height:5px;margin-bottom:2px}
+.msw-main{flex:1;position:relative;padding:6px 8px;display:flex;flex-direction:column;gap:5px}
+.msw-top{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.menu-side-wire.right .msw-top{flex-direction:row-reverse}
+.msw-crumb{width:28px;height:3px;border-radius:2px;background:color-mix(in srgb,var(--muted) 45%,transparent)}
+.msw-avatar{width:9px;height:9px;border-radius:50%;background:#f2cfab;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.msw-bar{height:10px;border-radius:4px;background:color-mix(in srgb,var(--purple) 22%,transparent);width:68%}
+.msw-line{height:4px;border-radius:2px;background:color-mix(in srgb,var(--muted) 25%,transparent);width:85%}
+.msw-bot{
+  position:absolute;
+  bottom:5px;
+  right:6px;
+  width:10px;
+  height:10px;
+  border-radius:50%;
+  background:var(--purple);
+  box-shadow:0 2px 6px color-mix(in srgb,var(--purple) 55%,transparent);
+}
+.menu-side-wire.right .msw-bot{right:auto;left:6px}
+.menu-side-meta{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.menu-side-meta>span{display:inline-flex;align-items:center;gap:6px;font:800 12px 'Plus Jakarta Sans',sans-serif}
+.menu-side-meta em{
+  font-style:normal;
+  font:800 9px 'DM Sans',sans-serif;
+  letter-spacing:.4px;
+  text-transform:uppercase;
+  padding:2px 6px;
+  border-radius:999px;
+  background:var(--bg);
+  color:var(--muted);
+}
+.menu-side-card.on .menu-side-meta em{
+  background:color-mix(in srgb,var(--purple) 16%,transparent);
+  color:var(--purple);
+}
+.menu-side-field .menu-side-card small{display:block;font-size:10px;color:var(--muted);line-height:1.35;margin-top:-2px}
+.dark-app .msw-rail{background:linear-gradient(180deg,#0c1020,#090d19);border-right:1px solid rgba(255,255,255,.06)}
+.dark-app .menu-side-wire.right .msw-rail{border-right:0;border-left:1px solid rgba(255,255,255,.06)}
+@media(max-width:460px){.menu-side-grid{grid-template-columns:1fr}}

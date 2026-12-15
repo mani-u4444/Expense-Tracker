@@ -20,11 +20,11 @@ export const sheets: Record<Entity, { name: string; columns: string[] }> = {
   jarTransfers: { name: "JarTransfers", columns: ["id", "date", "kind", "fromJarId", "toJarId", "fromAccountId", "toAccountId", "amount", "note", "createdAt"] },
   chitPlans: { name: "ChitPlans", columns: ["id", "investmentId", "commissionPct", "gstPct", "firstBidPct", "reinvestPct", "prizedPaysFull", "takenMonth", "createdAt"] },
   chitAuctions: { name: "ChitAuctions", columns: ["id", "investmentId", "month", "discount", "createdAt"] },
-  homeSettings: { name: "HomeSettings", columns: ["id", "sourceType", "sourceId", "showIncome", "showExpenses", "showShortcuts", "showCashflow", "showSpending", "showRecent", "showBudgets", "createdAt", "navOrder", "showAlerts", "incomeSourceType", "incomeSourceId", "expenseSourceType", "expenseSourceId", "mobileNav", "sourceIds", "theme", "accent", "navIcons"] },
+  homeSettings: { name: "HomeSettings", columns: ["id", "sourceType", "sourceId", "showIncome", "showExpenses", "showShortcuts", "showCashflow", "showSpending", "showRecent", "showBudgets", "createdAt", "navOrder", "showAlerts", "incomeSourceType", "incomeSourceId", "expenseSourceType", "expenseSourceId", "mobileNav", "sourceIds", "theme", "accent", "navIcons", "menuSide"] },
 };
 export const defaultSidebarOrder = ["overview", "transactions", "jars", "investments", "recurring", "reports", "budgets", "accounts", "goals", "debts", "money-lent", "credit-cards"];
 export const defaultMobileNav = ["overview", "jars", "add", "investments", "recurring"];
-export const defaultHomeSettings = (): RecordItem => ({ id: "home-main", sourceType: "all", sourceId: "", showIncome: "yes", showExpenses: "yes", showShortcuts: "yes", showCashflow: "yes", showSpending: "yes", showRecent: "yes", showBudgets: "yes", showAlerts: "yes", incomeSourceType: "all", incomeSourceId: "", expenseSourceType: "all", expenseSourceId: "", createdAt: new Date().toISOString(), navOrder: JSON.stringify(defaultSidebarOrder), mobileNav: JSON.stringify(defaultMobileNav), sourceIds: "", theme: "", accent: "", navIcons: "" });
+export const defaultHomeSettings = (): RecordItem => ({ id: "home-main", sourceType: "all", sourceId: "", showIncome: "yes", showExpenses: "yes", showShortcuts: "yes", showCashflow: "yes", showSpending: "yes", showRecent: "yes", showBudgets: "yes", showAlerts: "yes", incomeSourceType: "all", incomeSourceId: "", expenseSourceType: "all", expenseSourceId: "", createdAt: new Date().toISOString(), navOrder: JSON.stringify(defaultSidebarOrder), mobileNav: JSON.stringify(defaultMobileNav), sourceIds: "", theme: "", accent: "", navIcons: "", menuSide: "" });
 
 export const jarPresets = [
   { name: "Necessities", percent: 55, color: "#7466eb", icon: "home" },

@@ -19,7 +19,7 @@ type Props = {
   onTransaction: (item: RecordItem) => void;
 };
 const dateLabel = (date: string) => { const parsed = new Date(`${date}T12:00:00`); return Number.isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
-const format = (value: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value || 0);
+const format = (value: number, currency: string) => new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency, maximumFractionDigits: currency === "JPY" ? 0 : 2 }).format(value || 0);
 
 export default function CategoryDetails({ category, data, currency, initialFrom, initialTo, reportMonth, onClose, onEdit, onAdd, onTransaction }: Props) {
   const [from, setFrom] = useState(initialFrom || "");

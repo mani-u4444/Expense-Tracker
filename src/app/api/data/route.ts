@@ -4,7 +4,7 @@ import { loadFinanceData, saveFinanceRecord } from "@/lib/finance-store";
 import { defaultSidebarOrder, isEntity, sheets, type Entity, type FinanceData, type RecordItem } from "@/lib/finance";
 import { accountCash, allocationsFor, amount, budgetCarryIn, budgetFunded, budgetRemaining, budgetSpent, goalSaved, investmentRemainingQuantity, jarAvailableAt, jarCash } from "@/lib/ledger";
 import { cardOutstanding, debtOutstanding, isCreditPurchase } from "@/lib/liabilities";
-import { reverseProblem, transferProblem } from "@/lib/transfers";
+import { transferProblem } from "@/lib/transfers";
 import { featuredIds } from "@/lib/featured";
 import { isHexColor, isThemeId } from "@/lib/themes";
 import { ICON_NAME, NAV_ICON_IDS } from "@/lib/nav-icons";
@@ -17,9 +17,8 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
   if (action === "create" && old) throw new Error("This record already exists. Refresh and try again.");
   if (action !== "create" && !old) throw new Error("This record no longer exists. Refresh and try again.");
   if (action === "delete") {
-    if (entity === "jars" && data.jarTransfers.some(t => t.fromJarId === item.id || t.toJarId === item.id)) throw new Error("This jar has transfers. Reverse them before deleting the jar.");
-    if (entity === "accounts" && data.jarTransfers.some(t => t.fromAccountId === item.id || t.toAccountId === item.id)) throw new Error("This account has jar transfers or balance moves. Reverse them before deleting the account.");
-    if (entity === "jarTransfers") { const problem = reverseProblem(data, item); if (problem) throw new Error(problem); }
+    if (entity === "jars" && data.jarTransfers.some(t => t.fromJarId === item.id || t.toJarId === item.id)) throw new Error("This jar has transfers. Delete them before deleting the jar.");
+    if (entity === "accounts" && data.jarTransfers.some(t => t.fromAccountId === item.id || t.toAccountId === item.id)) throw new Error("This account has jar transfers or balance moves. Delete them before deleting the account.");
     if (entity === "jars" && (data.transactions.some(t => t.jarId === item.id || allocationsFor(t).some(a => a.jarId === item.id)) || data.investments.some(i => i.jarId === item.id) || data.recurring.some(r => r.jarId === item.id) || data.budgets.some(b => b.jarId === item.id) || data.goals.some(g => g.jarId === item.id) || data.budgetTransfers.some(t => t.jarId === item.id) || data.goalTransfers.some(t => t.jarId === item.id) || data.investmentSales.some(sale => sale.jarId === item.id))) throw new Error("This jar has linked records. Move or delete its budgets, goals, payments, and history first.");
     if (entity === "budgets" && data.budgetTransfers.some(t => t.budgetId === item.id)) throw new Error("Delete this budget's funding entries before deleting it.");
     if (entity === "goals" && data.goalTransfers.some(t => t.goalId === item.id)) throw new Error("Delete this goal's funding entries before deleting it.");
@@ -31,7 +30,7 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
     return;
   }
   if (entity === "jarTransfers") {
-    if (action !== "create") throw new Error("Transfers cannot be edited. Reverse it and enter a new one.");
+    if (action !== "create") throw new Error("Transfers cannot be edited. Delete it and enter a new one.");
     const problem = transferProblem(data, item);
     if (problem) throw new Error(problem);
     return;
@@ -202,6 +201,9 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
       let ids: unknown;
       try { ids = JSON.parse(String(item.navOrder)); } catch { throw new Error("Invalid sidebar order."); }
       if (!Array.isArray(ids) || ids.length > defaultSidebarOrder.length || new Set(ids).size !== ids.length || ids.some(id => typeof id !== "string" || !defaultSidebarOrder.includes(id))) throw new Error("Sidebar order contains invalid or duplicate sections.");
+    }
+    if (item.menuSide !== "" && item.menuSide !== undefined && item.menuSide !== "left" && item.menuSide !== "right") {
+      throw new Error("Menu position must be left or right.");
     }
   }
   if (entity === "investments") {

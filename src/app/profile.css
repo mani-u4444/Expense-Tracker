@@ -63,6 +63,13 @@
 .boot-bar{width:150px;height:4px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:8px}
 .boot-bar span{display:block;height:100%;width:40%;border-radius:99px;background:linear-gradient(90deg,#8f7bff,#5ee0bd);animation:boot-slide 1.1s ease-in-out infinite}
 @keyframes boot-slide{0%{transform:translateX(-110%)}100%{transform:translateX(400%)}}
+.boot-status{color:#9aa3c4;font-size:12px;font-weight:500;letter-spacing:.1px;margin-top:2px}
+.boot-error{margin-top:10px;width:min(380px,calc(100vw - 36px));padding:18px 20px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);text-align:center;color:#eef0fa}
+.boot-error strong{display:block;font:800 14px 'Plus Jakarta Sans',sans-serif;margin-bottom:6px}
+.boot-error p{margin:0 0 14px;font-size:12px;line-height:1.5;color:#aeb6d4}
+.boot-error-actions{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.boot-ghost-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 14px;border-radius:9px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#e2e6f8;font:700 12px 'DM Sans',sans-serif;transition:.16s}
+.boot-ghost-btn:hover{background:rgba(255,255,255,.14)}
 .avatar-photo{background-size:cover;background-position:center}
 .profile-view{max-width:780px}
 .profile-view .settings-panel{width:100%}

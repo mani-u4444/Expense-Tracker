@@ -5,9 +5,10 @@ import { ArrowDownLeft, ArrowRight, ArrowUpRight, Brain, CalendarDays, Check, Cr
 import { cardAvailable, cardOutstanding, debtOutstanding, isCreditPurchase } from "@/lib/liabilities";
 import { amount } from "@/lib/ledger";
 import type { Entity, FinanceData, RecordItem } from "@/lib/finance";
+import { formatMoney } from "@/lib/format";
 import { CreditCardAdvice, CreditCardCalculatorWorkspace } from "./credit-card-intelligence";
 
-const money = (n: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n || 0);
+const money = (n: number, currency: string) => formatMoney(n, currency);
 const dateLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 type CommonProps = { data: FinanceData; currency: string; remove: (entity: Entity, item: RecordItem) => Promise<void>; say: (message: string) => void };
 export function LoansView({ kind, data, currency, addLoan, logLoan, editLoan, editTransaction, remove }: CommonProps & { kind: "owe" | "owed"; addLoan: (kind: "owe" | "owed") => void; logLoan: (loan: RecordItem, action: "borrow" | "repay" | "lend" | "collect") => void; editLoan: (loan: RecordItem) => void; editTransaction: (transaction: RecordItem) => void }) {

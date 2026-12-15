@@ -7,7 +7,7 @@ import type { Entity, FinanceData, RecordItem } from "@/lib/finance";
 
 export type FundingRequest = { kind: "budget" | "goal"; jarId?: string; targetId?: string; month?: string };
 type Props = { request: FundingRequest; data: FinanceData; currency: string; close: () => void; commit: (entity: Entity, action: "create" | "update" | "delete", item: RecordItem) => Promise<void>; say: (message: string) => void };
-const format = (n: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n || 0);
+const format = (n: number, currency: string) => new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency, maximumFractionDigits: currency === "JPY" ? 0 : 2 }).format(n || 0);
 export default function FundingDialog({ request, data, currency, close, commit, say }: Props) {
   const targets = request.kind === "budget" ? data.budgets : data.goals;
   const initialTarget = targets.find(t => t.id === request.targetId);

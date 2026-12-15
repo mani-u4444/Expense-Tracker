@@ -5,10 +5,11 @@ import BudgetDetails from "./budget-details";
 import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, CreditCard, Goal, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { amount, budgetCarryIn, budgetCarryOut, budgetFunded, budgetRemaining, budgetSpent, goalSaved, jarAvailable, jarCash } from "@/lib/ledger";
 import type { Entity, FinanceData, RecordItem } from "@/lib/finance";
+import { formatMoney } from "@/lib/format";
 import type { FundingRequest } from "./funding-dialog";
 
 type Props = { data: FinanceData; currency: string; month: string; setMonth: (month: string) => void; open: (entity: Entity, item?: RecordItem) => void; remove: (entity: Entity, item: RecordItem) => Promise<void>; fund: (request: FundingRequest) => void; openBudgetTransaction?: (budget: RecordItem) => void };
-const format = (n: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n || 0);
+const format = (n: number, currency: string) => formatMoney(n, currency);
 const monthName = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
 const dateLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const shiftMonth = (month: string, delta: number) => { const [y, m] = month.split("-").map(Number); const d = new Date(y, m - 1 + delta, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };

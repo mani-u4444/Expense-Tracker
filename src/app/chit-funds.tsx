@@ -6,7 +6,7 @@ import { accountCash, amount, investmentCostBasis, jarAvailable, jarAvailableAt,
 import type { Entity, FinanceData, RecordItem } from "@/lib/finance";
 import { ChitAdvice } from "./chit-intelligence";
 
-const money = (value: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value || 0);
+const money = (value: number, currency: string) => new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency, maximumFractionDigits: currency === "JPY" ? 0 : 2 }).format(value || 0);
 const dayLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 type Props = { data: FinanceData; currency: string; commit: (entity: Entity, action: "create" | "update" | "delete", item: RecordItem) => Promise<void>; remove: (entity: Entity, item: RecordItem) => Promise<void>; say: (message: string) => void };
 export default function ChitFunds({ data, currency, commit, remove, say }: Props) {

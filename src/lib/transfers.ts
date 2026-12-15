@@ -36,13 +36,13 @@ export function transferProblem(data: FinanceData, item: RecordItem): string | n
   return null;
 }
 
-/** Reversing (deleting) a transfer takes the money back from the receiving side; make sure it is still there. */
+/** Checks whether deleting a transfer would leave the receiving jar or account below zero (shown as a warning before deletion). */
 export function reverseProblem(data: FinanceData, item: RecordItem): string | null {
   const without: FinanceData = { ...data, jarTransfers: (data.jarTransfers ?? []).filter(row => row.id !== item.id) };
   const today = todayIso();
   const receivingJar = data.jars.find(jar => jar.id === item.toJarId);
-  if (item.kind !== "accountMove" && receivingJar && jarAvailableAt(without, String(receivingJar.id), today) < -0.001) return `${receivingJar.name} has already spent or reserved this money. Reverse or remove that spending first.`;
+  if (item.kind !== "accountMove" && receivingJar && jarAvailableAt(without, String(receivingJar.id), today) < -0.001) return `Deleting this transfer will leave ${receivingJar.name}'s available balance negative because some of this money was already spent or reserved.`;
   const receivingAccount = data.accounts.find(account => account.id === item.toAccountId);
-  if (receivingAccount && item.fromAccountId !== item.toAccountId && accountCash(without, receivingAccount) < -0.001) return `${receivingAccount.name} no longer holds this money. Reverse or remove the later spending first.`;
+  if (receivingAccount && item.fromAccountId !== item.toAccountId && accountCash(without, receivingAccount) < -0.001) return `Deleting this transfer will leave ${receivingAccount.name}'s cash balance negative because some of this money has already left that account.`;
   return null;
 }

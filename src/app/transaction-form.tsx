@@ -50,7 +50,7 @@ function CategoryChips({ data, type, selected, onSelect, onAdd }: { data: Financ
 }
 
 export default function TransactionForm({ data, form, setForm, updateForm, currency, editing, onAddCategory, onAddLinked, onSubmit }: Props) {
-  const money = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value || 0);
+  const money = (value: number) => new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency, maximumFractionDigits: currency === "JPY" ? 0 : 2 }).format(value || 0);
   const type: "income" | "expense" = form.type === "income" ? "income" : "expense";
   const action = String(form.loanAction || "");
   const jars = data.jars;

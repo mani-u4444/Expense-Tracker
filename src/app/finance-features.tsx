@@ -14,10 +14,11 @@ import { InvestmentSaleDialog, InvestmentSalesHistory } from "./investment-sales
 import { authHeaders } from "@/lib/supabase-browser";
 import type { QuoteResult, QuoteInput, MarketProvider } from "@/lib/market-quotes";
 import { Link2, RefreshCw } from "lucide-react";
+import { formatMoney } from "@/lib/format";
 import BrokerPortfolioWorkspace from "./broker-portfolio";
 
 type Props = { view: string; data: FinanceData; month: string; setMonth: (value: string) => void; currency: string; connected?: boolean; open: (entity: Entity, item?: RecordItem) => void; openForJar: (entity: "recurring" | "budgets" | "goals", jarId: string) => void; fund: (request: FundingRequest) => void; navigate: (view: string) => void; remove: (entity: Entity, item: RecordItem) => Promise<void>; commit: (entity: Entity, action: "create" | "update" | "delete", item: RecordItem) => Promise<void>; say: (message: string) => void };
-const format = (n: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(n || 0);
+const format = (n: number, currency: string) => formatMoney(n, currency);
 const dateLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 const monthName = (month: string) => new Date(`${month}-01T12:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
 const moveMonth = (month: string, by: number) => { const [y, m] = month.split("-").map(Number); const d = new Date(y, m - 1 + by, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };

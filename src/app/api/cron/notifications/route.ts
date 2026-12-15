@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { financeRecords, notificationDispatches, notificationPreferences, pushSubscriptions } from "@/db/schema";
 import { blankData, entities, type Entity } from "@/lib/finance";
-import { planNotifications } from "@/lib/notification-planner";
+import { EXTRA_PREFS_ENTITY, EXTRA_PREFS_ID, parseExtraPrefs, planNotifications } from "@/lib/notification-planner";
 import { pushConfigured, sendPush } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
@@ -20,8 +20,12 @@ export async function GET(request: Request) {
       if (!subscriptions.length) continue;
       const records = await db.select().from(financeRecords).where(eq(financeRecords.userId, preference.userId));
       const data = blankData();
-      for (const row of records) if (entities.includes(row.entity as Entity)) data[row.entity as Entity].push(row.payload);
-      const planned = planNotifications(data, preference);
+      let extraRaw: unknown = null;
+      for (const row of records) {
+        if (row.entity === EXTRA_PREFS_ENTITY && row.recordId === EXTRA_PREFS_ID) extraRaw = row.payload;
+        else if (entities.includes(row.entity as Entity)) data[row.entity as Entity].push(row.payload);
+      }
+      const planned = planNotifications(data, { ...preference, ...parseExtraPrefs(extraRaw) });
       for (const item of planned) {
         const fields = { userId: preference.userId, kind: item.kind, targetKey: item.targetKey, sentDate: item.sentDate };
         const inserted = await db.insert(notificationDispatches).values(fields).onConflictDoNothing().returning({ targetKey: notificationDispatches.targetKey });
