@@ -12,7 +12,7 @@ export const sheets: Record<Entity, { name: string; columns: string[] }> = {
   creditCards: { name: "CreditCards", columns: ["id", "name", "limit", "openingBalance", "dueDay", "color", "createdAt"] },
   jars: { name: "Jars", columns: ["id", "name", "percent", "accountId", "color", "icon", "openingBalance", "createdAt"] },
   investments: { name: "Investments", columns: ["id", "name", "assetType", "jarId", "accountId", "quantity", "invested", "currentPrice", "purchaseDate", "priceDate", "priceHistory", "note", "createdAt", "quoteProvider", "symbol", "unit", "quoteCurrency", "valueMode", "chitMonthlyInstallment", "chitTotalMonths", "chitOpeningPaidMonths", "chitFaceValue", "chitDueDay"] },
-  recurring: { name: "Recurring", columns: ["id", "name", "amount", "category", "jarId", "dayOfMonth", "startDate", "endDate", "active", "note", "createdAt", "frequency", "intervalDays"] },
+  recurring: { name: "Recurring", columns: ["id", "name", "amount", "category", "jarId", "dayOfMonth", "startDate", "endDate", "active", "note", "createdAt", "frequency", "intervalDays", "accountId"] },
   budgetTransfers: { name: "BudgetFunding", columns: ["id", "date", "jarId", "budgetId", "amount", "note", "createdAt"] },
   goalTransfers: { name: "GoalFunding", columns: ["id", "date", "jarId", "goalId", "amount", "note", "createdAt"] },
   chitContributions: { name: "ChitInstallments", columns: ["id", "investmentId", "jarId", "accountId", "date", "amount", "note", "createdAt"] },
@@ -20,11 +20,15 @@ export const sheets: Record<Entity, { name: string; columns: string[] }> = {
   jarTransfers: { name: "JarTransfers", columns: ["id", "date", "kind", "fromJarId", "toJarId", "fromAccountId", "toAccountId", "amount", "note", "createdAt"] },
   chitPlans: { name: "ChitPlans", columns: ["id", "investmentId", "commissionPct", "gstPct", "firstBidPct", "reinvestPct", "prizedPaysFull", "takenMonth", "createdAt"] },
   chitAuctions: { name: "ChitAuctions", columns: ["id", "investmentId", "month", "discount", "createdAt"] },
-  homeSettings: { name: "HomeSettings", columns: ["id", "sourceType", "sourceId", "showIncome", "showExpenses", "showShortcuts", "showCashflow", "showSpending", "showRecent", "showBudgets", "createdAt", "navOrder", "showAlerts", "incomeSourceType", "incomeSourceId", "expenseSourceType", "expenseSourceId", "mobileNav", "sourceIds", "theme", "accent", "navIcons", "menuSide"] },
+  homeSettings: { name: "HomeSettings", columns: ["id", "sourceType", "sourceId", "showIncome", "showExpenses", "showShortcuts", "showCashflow", "showSpending", "showRecent", "showBudgets", "createdAt", "navOrder", "showAlerts", "incomeSourceType", "incomeSourceId", "expenseSourceType", "expenseSourceId", "mobileNav", "sourceIds", "theme", "accent", "navIcons", "menuSide", "useJars"] },
 };
 export const defaultSidebarOrder = ["overview", "transactions", "jars", "investments", "recurring", "reports", "budgets", "accounts", "goals", "debts", "money-lent", "credit-cards"];
 export const defaultMobileNav = ["overview", "jars", "add", "investments", "recurring"];
-export const defaultHomeSettings = (): RecordItem => ({ id: "home-main", sourceType: "all", sourceId: "", showIncome: "yes", showExpenses: "yes", showShortcuts: "yes", showCashflow: "yes", showSpending: "yes", showRecent: "yes", showBudgets: "yes", showAlerts: "yes", incomeSourceType: "all", incomeSourceId: "", expenseSourceType: "all", expenseSourceId: "", createdAt: new Date().toISOString(), navOrder: JSON.stringify(defaultSidebarOrder), mobileNav: JSON.stringify(defaultMobileNav), sourceIds: "", theme: "", accent: "", navIcons: "", menuSide: "" });
+export const defaultMobileNavNoJars = ["overview", "transactions", "add", "investments", "recurring"];
+export const PENDING_JARS_KEY = "dailywise-signup-use-jars";
+export const defaultHomeSettings = (): RecordItem => ({ id: "home-main", sourceType: "all", sourceId: "", showIncome: "yes", showExpenses: "yes", showShortcuts: "yes", showCashflow: "yes", showSpending: "yes", showRecent: "yes", showBudgets: "yes", showAlerts: "yes", incomeSourceType: "all", incomeSourceId: "", expenseSourceType: "all", expenseSourceId: "", createdAt: new Date().toISOString(), navOrder: JSON.stringify(defaultSidebarOrder), mobileNav: JSON.stringify(defaultMobileNav), sourceIds: "", theme: "", accent: "", navIcons: "", menuSide: "", useJars: "" });
+/** True unless the user has explicitly opted out of the 6-Jars method (`useJars === "no"`). */
+export const isJarsEnabled = (data: FinanceData): boolean => data.homeSettings[0]?.useJars !== "no";
 
 export const jarPresets = [
   { name: "Necessities", percent: 55, color: "#7466eb", icon: "home" },
@@ -132,13 +136,14 @@ export const demoData: FinanceData = {
 };
 
 export const blankData = (): FinanceData => ({ transactions: [], accounts: [], categories: [], budgets: [], goals: [], debts: [], creditCards: [], jars: [], investments: [], recurring: [], budgetTransfers: [], goalTransfers: [], chitContributions: [], investmentSales: [], homeSettings: [], jarTransfers: [], chitPlans: [], chitAuctions: [] });
-export const starterData = (): FinanceData => {
+export const starterData = (options?: { useJars?: boolean }): FinanceData => {
   const accountId = crypto.randomUUID();
+  const useJars = options?.useJars !== false;
   return {
     ...blankData(),
     accounts: [{ id: accountId, name: "Main account", icon: "building", color: "#6b5ce7", openingBalance: 0, createdAt: new Date().toISOString() }],
     categories: demoData.categories.map(c => ({ ...c, id: crypto.randomUUID() })),
-    jars: makeDefaultJars(accountId),
-    homeSettings: [defaultHomeSettings()],
+    jars: useJars ? makeDefaultJars(accountId) : [],
+    homeSettings: [{ ...defaultHomeSettings(), useJars: useJars ? "yes" : "no", mobileNav: JSON.stringify(useJars ? defaultMobileNav : defaultMobileNavNoJars) }],
   };
 };

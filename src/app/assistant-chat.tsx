@@ -34,7 +34,7 @@ export function Markdown({ text }: { text: string }) {
   return <>{blocks.filter(b => b.lines.length).map((b, i) => b.kind === "ul" ? <ul key={i}>{b.lines.map((l, j) => <li key={j}>{inline(l)}</li>)}</ul> : b.kind === "ol" ? <ol key={i}>{b.lines.map((l, j) => <li key={j}>{inline(l)}</li>)}</ol> : b.kind === "h" ? <p key={i}><strong>{inline(b.lines[0])}</strong></p> : <p key={i}>{b.lines.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{inline(l)}</Fragment>)}</p>)}</>;
 }
 
-export default function AssistantChat({ connected, currency, hasChit, onOpenSettings }: { connected: boolean; currency: string; hasChit: boolean; onOpenSettings?: () => void }) {
+export default function AssistantChat({ connected, currency, hasChit, useJars = true, onOpenSettings }: { connected: boolean; currency: string; hasChit: boolean; useJars?: boolean; onOpenSettings?: () => void }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -123,7 +123,9 @@ export default function AssistantChat({ connected, currency, hasChit, onOpenSett
     } finally { setLoading(false); abortRef.current = null; }
   }
 
-  const suggestions = ["How much did I spend this month, and on what?", "Which jar has the most free cash?", "What bills are due soon?", hasChit ? "Should I take my chit now or wait?" : "How do I transfer money between jars?", "How do I change a jar's account?"];
+  const suggestions = useJars
+    ? ["How much did I spend this month, and on what?", "Which jar has the most free cash?", "What bills are due soon?", hasChit ? "Should I take my chit now or wait?" : "How do I transfer money between jars?", "How do I change a jar's account?"]
+    : ["How much did I spend this month, and on what?", "How are my budgets looking this month?", "What bills are due soon?", hasChit ? "Should I take my chit now or wait?" : "What is my savings rate?", "How is my credit card utilization?"];
   const ready = connected && status?.configured && !status.unreadable;
   return <div className={`ai-fab-root ${open ? "is-open" : ""}`}>
     <section id="ai-window" ref={windowRef} className={`ai-window ${ready ? "" : "compact"}`} role="dialog" aria-label="Ask dailywise AI" aria-hidden={!open} inert={!open}>
@@ -134,7 +136,7 @@ export default function AssistantChat({ connected, currency, hasChit, onOpenSett
         <button type="button" className="ai-head-close" aria-label="Close the assistant" title="Close" onClick={closeWindow}><X size={18} /></button>
       </header>
       <div className="ai-window-body">
-        {!connected ? <div className="ai-empty"><span>Sign in to your workspace (Settings → Account) to use the assistant. It answers from your own synced data.</span></div>
+        {!connected ? <div className="ai-empty"><span>Sign in to your account (Settings → Account) to use the assistant. It answers from your own private workspace.</span></div>
           : !status ? <div className="ai-empty"><span>Loading the assistant…</span></div>
           : !status.configured || status.unreadable ? <div className="ai-empty"><span>{status.unreadable ? "Your saved API key can no longer be read. Enter it again in Settings → AI assistant." : "Add an API key (OpenAI, OpenRouter, Google AI Studio or another provider) in Settings → AI assistant to ask questions about your spending, budgets, jars, chits, or how to use the app."}</span>{onOpenSettings && <button type="button" className="primary-btn" onClick={() => { closeWindow(); onOpenSettings(); }}><Settings2 size={15} /> Open AI settings</button>}</div>
           : <>

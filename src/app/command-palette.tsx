@@ -33,7 +33,7 @@ import { formatDay, formatMoney } from "@/lib/format";
 import { accountCash, amount, goalSaved, investmentValueAt, jarCash } from "@/lib/ledger";
 import { cardOutstanding, debtOutstanding } from "@/lib/liabilities";
 import { frequencyLabel } from "@/lib/recurrence";
-import type { Entity, FinanceData, RecordItem } from "@/lib/finance";
+import { isJarsEnabled, type Entity, type FinanceData, type RecordItem } from "@/lib/finance";
 
 type NavEntry = { id: string; label: string; icon: LucideIcon };
 
@@ -104,6 +104,7 @@ export default function CommandPalette({
 
   const items = useMemo<CmdItem[]>(() => {
     const out: CmdItem[] = [];
+    const useJars = isJarsEnabled(data);
     const go = (fn: () => void) => () => { onClose(); fn(); };
 
     // Quick actions
@@ -112,7 +113,7 @@ export default function CommandPalette({
       { id: "act:rec", group: "Quick actions", label: "Add recurring payment", hint: "Weekly, monthly, yearly or custom days", keywords: "new bill subscription recurring schedule", icon: Repeat2, color: "#f4a166", run: go(() => onOpenEntity("recurring")) },
       { id: "act:inv", group: "Quick actions", label: "Add investment or chit fund", hint: "Track stocks, gold, mutual funds, chits", keywords: "new asset investment gold stock mutual fund chit", icon: Gem, color: "#27b48f", run: go(() => onOpenEntity("investments")) },
       { id: "act:card", group: "Quick actions", label: "Add credit card", hint: "Track limit, spending and due reminders", keywords: "new credit card limit", icon: CreditCard, color: "#5fa9ef", run: go(() => onOpenEntity("creditCards")) },
-      { id: "act:goal", group: "Quick actions", label: "Create savings goal", hint: "Set a target funded from a jar", keywords: "new goal save target", icon: Goal, color: "#27b48f", run: go(() => onOpenEntity("goals")) },
+      { id: "act:goal", group: "Quick actions", label: "Create savings goal", hint: useJars ? "Set a target funded from a jar" : "Set a savings target and track progress", keywords: "new goal save target", icon: Goal, color: "#27b48f", run: go(() => onOpenEntity("goals")) },
       { id: "act:budget", group: "Quick actions", label: "Create budget", hint: "Set a monthly category limit", keywords: "new budget limit category", icon: Wallet, color: "#a58cf2", run: go(() => onOpenEntity("budgets")) },
       { id: "act:privacy", group: "Quick actions", label: privacy ? "Show balances (exit discreet mode)" : "Hide balances (discreet mode)", hint: "Blur monetary amounts on screen", keywords: "privacy hide blur mask discreet sensitive balances", icon: privacy ? Eye : EyeOff, color: "#64748b", run: go(onTogglePrivacy) },
       { id: "act:theme", group: "Quick actions", label: dark ? "Switch to light appearance" : "Switch to dark appearance", hint: "Toggle theme brightness", keywords: "dark light mode theme appearance", icon: dark ? Sun : Moon, color: "#f59e0b", run: go(onToggleDark) },
@@ -155,8 +156,8 @@ export default function CommandPalette({
       });
     }
 
-    // Jars
-    for (const j of data.jars) {
+    // Jars (only when 6-Jars method is enabled)
+    if (useJars) for (const j of data.jars) {
       out.push({
         id: `jar:${j.id}`,
         group: "Money jars",
@@ -335,7 +336,7 @@ export default function CommandPalette({
           <input
             ref={inputRef}
             type="text"
-            placeholder="Search transactions, jars, cards, actions, or jump to a page…"
+            placeholder={isJarsEnabled(data) ? "Search transactions, jars, cards, actions, or jump to a page…" : "Search transactions, accounts, cards, actions, or jump to a page…"}
             value={query}
             onChange={e => { setQuery(e.target.value); setActiveIndex(0); }}
             aria-label="Search workspace"

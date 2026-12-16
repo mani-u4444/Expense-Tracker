@@ -81,7 +81,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const user = await authenticatedUser(request);
-    if (!pushConfigured()) return NextResponse.json({ error: "Set VAPID keys on Vercel before enabling notifications." }, { status: 503 });
+    if (!pushConfigured()) return NextResponse.json({ error: "Push notifications are not configured on this server yet." }, { status: 503 });
     const body = await request.json();
     const subscription = body.subscription as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | undefined;
     if (!subscription || !validEndpoint(subscription.endpoint) || typeof subscription.keys?.p256dh !== "string" || typeof subscription.keys?.auth !== "string" || !/^[A-Za-z0-9_-]{40,200}$/.test(subscription.keys.p256dh) || !/^[A-Za-z0-9_-]{8,100}$/.test(subscription.keys.auth)) {

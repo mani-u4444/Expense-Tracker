@@ -5,7 +5,7 @@ import { ArrowRight, BellRing, CalendarDays, Check, CircleCheck, CreditCard, Tri
 import { amount, budgetCarryIn, budgetSpent } from "@/lib/ledger";
 import { addDays, upcomingCardReminders } from "@/lib/notification-planner";
 import { frequencyLabel, occurrencePaid, occurrencesInRange } from "@/lib/recurrence";
-import type { Entity, FinanceData, RecordItem } from "@/lib/finance";
+import { isJarsEnabled, type Entity, type FinanceData, type RecordItem } from "@/lib/finance";
 import type { ConfirmFn } from "./confirm-dialog";
 
 type Props = {
@@ -27,6 +27,7 @@ export default function FinancialAlerts({ data, currency, commit, navigate, say,
   const [paying, setPaying] = useState("");
   const [today] = useState(() => new Date().toISOString().slice(0, 10));
   const thisMonth = today.slice(0, 7);
+  const useJars = isJarsEnabled(data);
 
   const bills = useMemo(() => {
     const from = addDays(today, -14);
@@ -72,19 +73,21 @@ export default function FinancialAlerts({ data, currency, commit, navigate, say,
 
   async function recordPaid(recurring: RecordItem, due: string) {
     if (paying || due > today) return;
-    const jar = data.jars.find(j => j.id === recurring.jarId);
-    const account = data.accounts.find(a => a.id === jar?.accountId);
-    if (!jar || !account) return say("Map this payment to a jar with an account before recording it.");
+    const linkedJar = data.jars.find(j => j.id === recurring.jarId);
+    const jar = useJars ? linkedJar : undefined;
+    const account = data.accounts.find(a => a.id === (jar?.accountId || recurring.accountId || linkedJar?.accountId));
+    if ((useJars && !jar) || !account) return say(useJars ? "Map this payment to a jar with an account before recording it." : "Link this payment to an account before recording it.");
+    const sourceLabel = jar ? `${jar.name} · ${account.name}` : String(account.name);
     const ok = confirm
       ? await confirm({
           title: `Mark ${recurring.name} as paid?`,
           message: `Record ${money(amount(recurring.amount), currency)} as an expense for ${dateLabel(due)}.`,
-          detail: `From ${jar.name} · ${account.name}`,
+          detail: `From ${sourceLabel}`,
           confirmLabel: "Record payment",
           tone: "success",
           icon: "check",
         })
-      : window.confirm(`Have you paid ${recurring.name} (${money(amount(recurring.amount), currency)})? This will record an expense from ${jar.name} and ${account.name}.`);
+      : window.confirm(`Have you paid ${recurring.name} (${money(amount(recurring.amount), currency)})? This will record an expense from ${sourceLabel}.`);
     if (!ok) return;
     const key = `${recurring.id}-${due}`;
     setPaying(key);
@@ -99,11 +102,11 @@ export default function FinancialAlerts({ data, currency, commit, navigate, say,
         accountId: account.id,
         note: recurring.name,
         createdAt: new Date().toISOString(),
-        jarId: jar.id,
+        jarId: jar ? jar.id : "",
         allocations: "",
         recurringId: recurring.id,
       });
-      say(`${recurring.name} recorded for ${dateLabel(due)}. Your jar and account balances were updated.`);
+      say(`${recurring.name} recorded for ${dateLabel(due)}. Your ${jar ? "jar and account balances were" : "account balance was"} updated.`);
     } catch (error) {
       say(error instanceof Error ? error.message : "Could not record this payment.");
     } finally {
@@ -187,7 +190,7 @@ export default function FinancialAlerts({ data, currency, commit, navigate, say,
                         <strong>{recurring.name}</strong>
                         <span className={`attention-tag ${tone}`}>{tag}</span>
                       </div>
-                      <small>{dateLabel(due)} · {frequencyLabel(recurring)} · {jar?.name || "Unmapped jar"}</small>
+                      <small>{dateLabel(due)} · {frequencyLabel(recurring)} · {useJars ? (jar?.name || "Unmapped jar") : (data.accounts.find(a => a.id === (recurring.accountId || jar?.accountId))?.name || "Account")}</small>
                     </div>
                     <div className="attention-right">
                       <strong className="attention-value">{money(amount(recurring.amount), currency)}</strong>

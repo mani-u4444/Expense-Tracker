@@ -106,8 +106,8 @@ export default function NotificationSettings({
   const update = (changes: Partial<Preferences>) => setPreferences(previous => ({ ...previous, ...changes }));
 
   async function enable() {
-    if (!connected) return say("Sign in to Supabase before enabling notifications.");
-    if (!config.available || !config.publicKey) return say("Add VAPID keys to Vercel and redeploy before enabling notifications.");
+    if (!connected) return say("Sign in to your account before enabling notifications.");
+    if (!config.available || !config.publicKey) return say("Push notifications are not available in this environment yet.");
     if (!supported) return say("This browser does not support Web Push. On iPhone, install the app to your Home Screen first and open it there.");
     setBusy("enable");
     try {
@@ -224,7 +224,7 @@ export default function NotificationSettings({
     : !supported
       ? "Web Push not supported in this browser"
       : !config.available
-        ? "VAPID keys not configured"
+        ? "Push notifications unavailable"
         : connected
           ? "Notifications are off on this device"
           : "Sign in to set up push notifications";
@@ -423,7 +423,7 @@ export default function NotificationSettings({
       </div>
       <div className="notification-foot">
         <ShieldCheck size={16} />
-        <span>Permission is requested only when you press Enable. On iPhone/iPad (iOS 16.4+), add this PWA to your Home Screen and open it there before enabling push. Delivery requires HTTPS, VAPID setup, an active subscription and the production Vercel cron; no payment data ever leaves your account.</span>
+        <span>Permission is requested only when you press Enable. On iPhone/iPad (iOS 16.4+), add this app to your Home Screen and open it there before enabling push. Reminders are delivered over a secure connection once daily; no payment data is ever shared outside your account.</span>
       </div>
     </section>
   );

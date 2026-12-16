@@ -72,8 +72,8 @@ export default function BrokerConnectModal({
   }
 
   async function submit() {
-    if (!connected) return say("Sign in to your Supabase account to connect a live broker. In Demo Mode, explore the sample portfolio.");
-    if (!encryptionReady) return say("Set API_KEY_ENCRYPTION_SECRET (24+ chars) in your server environment to store broker tokens securely.");
+    if (!connected) return say("Sign in to your account to connect a live broker. In Demo Mode, explore the sample portfolio.");
+    if (!encryptionReady) return say("Secure credential storage is not enabled on this server yet.");
     setBusy("connect");
     try {
       const headers = await authHeaders();
@@ -153,13 +153,13 @@ export default function BrokerConnectModal({
           {!connected && (
             <div className="bp-banner warn">
               <Lock size={16} />
-              <div><strong>Sign in required for live broker connections.</strong> Broker credentials and tokens are stored encrypted server-side per Supabase user. You can still inspect the full workflow below or explore the sample portfolio in Demo Mode.</div>
+              <div><strong>Sign in required for live broker connections.</strong> Broker credentials and tokens are stored encrypted and scoped strictly to your account. You can still inspect the full workflow below or explore the sample portfolio in Demo Mode.</div>
             </div>
           )}
           {connected && !encryptionReady && (
             <div className="bp-banner danger">
               <KeyRound size={16} />
-              <div><strong>Encryption secret not configured.</strong> Set <code>API_KEY_ENCRYPTION_SECRET</code> (at least 24 random characters) in your Vercel / server environment before connecting a broker — the same variable already used by market-price and AI keys.</div>
+              <div><strong>Secure storage unavailable.</strong> Credential encryption is not enabled on this server yet, so live broker accounts cannot be saved right now.</div>
             </div>
           )}
 

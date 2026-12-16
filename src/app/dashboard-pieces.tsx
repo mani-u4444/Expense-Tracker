@@ -6,7 +6,7 @@ import { allocationsFor } from "@/lib/ledger";
 import { isCreditPurchase } from "@/lib/liabilities";
 import { resolveIcon } from "@/lib/icon-catalog";
 import { formatDay, formatDayHeading, formatMoney, formatMonth, shiftYearMonth } from "@/lib/format";
-import type { Entity, FinanceData, RecordItem } from "@/lib/finance";
+import { isJarsEnabled, type Entity, type FinanceData, type RecordItem } from "@/lib/finance";
 
 type DashboardContextValue = { data: FinanceData; month: string; setMonth: (month: string) => void; currency: string; open: (entity: Entity, item?: RecordItem) => void };
 export const DashboardContext = createContext<DashboardContextValue | null>(null);
@@ -42,13 +42,14 @@ export function Period() {
 
 function TxRow({ t, onDuplicate }: { t: RecordItem; onDuplicate?: (item: RecordItem) => void }) {
   const { data, currency, open } = useDashboard();
-  const jar = data.jars.find(j => j.id === t.jarId);
+  const useJars = isJarsEnabled(data);
+  const jar = useJars ? data.jars.find(j => j.id === t.jarId) : undefined;
   return (
     <div className="transaction-row">
       <TxIcon name={String(t.category)} type={String(t.type)} />
       <div className="transaction-main">
         <strong>{t.note || t.category}</strong>
-        <span>{t.loanAction === "cardPayment" ? `Card payment · ${data.creditCards.find(card => card.id === t.cardId)?.name || "Card"} · ${t.account}` : t.loanAction ? `${t.loanAction === "borrow" ? "Borrowed" : t.loanAction === "repay" ? "Paid back" : t.loanAction === "lend" ? "Lent out" : "Collected"} · ${data.debts.find(debt => debt.id === t.loanId)?.name || "Loan"}` : isCreditPurchase(t) ? `${data.creditCards.find(card => card.id === t.cardId)?.name || "Credit card"} · ${jar?.name || "Jar"}` : `${t.category} · ${allocationsFor(t).length ? "Split across jars" : jar ? `${jar.name} · ${t.account}` : t.account}`}</span>
+        <span>{t.loanAction === "cardPayment" ? `Card payment · ${data.creditCards.find(card => card.id === t.cardId)?.name || "Card"} · ${t.account}` : t.loanAction ? `${t.loanAction === "borrow" ? "Borrowed" : t.loanAction === "repay" ? "Paid back" : t.loanAction === "lend" ? "Lent out" : "Collected"} · ${data.debts.find(debt => debt.id === t.loanId)?.name || "Loan"}` : isCreditPurchase(t) ? `${data.creditCards.find(card => card.id === t.cardId)?.name || "Credit card"}${jar ? ` · ${jar.name}` : ` · ${t.category}`}` : `${t.category} · ${allocationsFor(t).length ? (useJars ? "Split across jars" : "Multiple accounts") : jar ? `${jar.name} · ${t.account}` : t.account}`}</span>
       </div>
       <span className="transaction-date">{formatDay(String(t.date))}</span>
       <strong className={`transaction-amount ${t.type === "income" ? "positive" : ""}`}>{t.type === "income" ? "+" : "−"}{formatMoney(Number(t.amount) || 0, currency)}</strong>

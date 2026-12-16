@@ -12,7 +12,7 @@ const RANGES: HistoryRange[] = ["1W", "1M", "3M", "1Y"];
 
 export async function GET(request: Request) {
   if (!supabaseConfigured()) {
-    return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
+    return NextResponse.json({ error: "Account service is not available." }, { status: 503 });
   }
   try {
     const user = await authenticatedUser(request);

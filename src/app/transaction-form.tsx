@@ -5,7 +5,7 @@ import { createElement, useMemo, useRef, useState, type Dispatch, type SetStateA
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CreditCard, Plus, Search, Wallet } from "lucide-react";
 import AmountField from "./amount-field";
 import IncomeSplitPicker from "./income-split-picker";
-import type { FinanceData, RecordItem } from "@/lib/finance";
+import { isJarsEnabled, type FinanceData, type RecordItem } from "@/lib/finance";
 import { accountCash, jarAvailable } from "@/lib/ledger";
 import { cardAvailable, cardOutstanding, debtOutstanding } from "@/lib/liabilities";
 import { resolveIcon } from "@/lib/icon-catalog";
@@ -53,7 +53,8 @@ export default function TransactionForm({ data, form, setForm, updateForm, curre
   const money = (value: number) => new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency, maximumFractionDigits: currency === "JPY" ? 0 : 2 }).format(value || 0);
   const type: "income" | "expense" = form.type === "income" ? "income" : "expense";
   const action = String(form.loanAction || "");
-  const jars = data.jars;
+  const useJars = isJarsEnabled(data);
+  const jars = useJars ? data.jars : [];
   const [more, setMore] = useState(form.paymentMethod === "credit");
   const root = useRef<HTMLDivElement>(null);
   // After switching type/kind the amount is what people enter next, so put the cursor back there (only while it is still empty).
@@ -124,7 +125,7 @@ export default function TransactionForm({ data, form, setForm, updateForm, curre
         </select>
       </label>
       <button type="button" onClick={() => onAddLinked("debts")}><Plus size={14} /> Create a new {action === "borrow" || action === "repay" ? "debt" : "money-lent record"}</button>
-      <small>{action === "borrow" || action === "lend" ? "This increases the loan balance but does not count as ordinary income or spending." : "This reduces the loan balance and moves cash through your selected jar and account."}</small>
+      <small>{action === "borrow" || action === "lend" ? "This increases the loan balance but does not count as ordinary income or spending." : useJars ? "This reduces the loan balance and moves cash through your selected jar and account." : "This reduces the loan balance and moves cash through your selected account."}</small>
     </div>}
 
     {action !== "cardPayment" && <CategoryChips data={data} type={type} selected={String(form.category || "")} onSelect={name => updateForm("category", name)} onAdd={onAddCategory} />}
@@ -164,11 +165,12 @@ export default function TransactionForm({ data, form, setForm, updateForm, curre
         {jar && <div className="mapped-account"><CreditCard size={15} /> {type === "expense" ? "Deducted from" : "Deposited into"} <strong>{jarAccount?.name || "Map an account to this jar"}</strong></div>}
         {!jar && editing && <div className="mapped-account">Unallocated (older transaction)</div>}
       </div>
-      : <label className="form-field"><span>Account *</span>
-        <select value={String(form.account || "")} onChange={e => { const a = data.accounts.find(x => x.name === e.target.value); setForm(f => f ? { ...f, account: e.target.value, accountId: a?.id || "" } : f); }}>
-          {data.accounts.map(a => <option key={a.id} value={String(a.name)}>{a.name}</option>)}
+      : <label className="form-field"><span>{type === "expense" ? "Pay from account *" : "Deposit into account *"}</span>
+        <select value={String(form.accountId || data.accounts.find(a => a.name === form.account)?.id || "")} onChange={e => { const a = data.accounts.find(x => x.id === e.target.value); setForm(f => f ? { ...f, account: a?.name || "", accountId: a?.id || "", jarId: "", allocations: "", splitJarIds: "" } : f); }}>
+          <option value="">Choose an account</option>
+          {data.accounts.map(a => <option key={a.id} value={String(a.id)}>{a.name} · {money(accountCash(data, a))}</option>)}
         </select>
-        <small className="form-hint">Add jars to route income and expenses automatically.</small>
+        {useJars && <small className="form-hint">Add jars to route income and expenses automatically.</small>}
       </label>}
 
     <div className="tx-block">
@@ -187,7 +189,7 @@ export default function TransactionForm({ data, form, setForm, updateForm, curre
     {type === "expense" && !action && <details className="tx-more" open={more} onToggle={e => setMore((e.currentTarget as HTMLDetailsElement).open)}>
       <summary>More options <small>· pay with a credit card</small></summary>
       <div className="tx-seg" role="group" aria-label="Pay using">
-        <button type="button" className={(form.paymentMethod || "bank") === "bank" ? "on" : ""} aria-pressed={(form.paymentMethod || "bank") === "bank"} onClick={() => setForm(p => p ? { ...p, paymentMethod: "bank", cardId: "" } : p)}>Jar’s linked bank account</button>
+        <button type="button" className={(form.paymentMethod || "bank") === "bank" ? "on" : ""} aria-pressed={(form.paymentMethod || "bank") === "bank"} onClick={() => setForm(p => p ? { ...p, paymentMethod: "bank", cardId: "" } : p)}>{useJars ? "Jar’s linked bank account" : "Bank account"}</button>
         <button type="button" className={form.paymentMethod === "credit" ? "on" : ""} aria-pressed={form.paymentMethod === "credit"} onClick={() => setForm(p => p ? { ...p, paymentMethod: "credit", cardId: String(data.creditCards[0]?.id || "") } : p)}>Credit card</button>
       </div>
       {form.paymentMethod === "credit" && <div className="transaction-linked-entity">
@@ -198,7 +200,7 @@ export default function TransactionForm({ data, form, setForm, updateForm, curre
           </select>
         </label>
         <button type="button" onClick={() => onAddLinked("creditCards")}><Plus size={14} /> Add a credit card</button>
-        <small>The purchase counts as spending and reduces your jar now; the bank account is debited when you pay the card.</small>
+        <small>{useJars ? "The purchase counts as spending and reduces your jar now; the bank account is debited when you pay the card." : "The purchase counts as spending now; your bank account is debited when you pay the card."}</small>
       </div>}
     </details>}
 

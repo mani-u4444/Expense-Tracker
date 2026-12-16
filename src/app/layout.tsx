@@ -6,7 +6,7 @@ import { THEME_BOOT_SCRIPT } from "@/lib/themes";
 
 export const metadata: Metadata = {
   title: "dailywise — Your money, made simple",
-  description: "Track money jars, investments, budgets and recurring payments across mobile and web, synced with your private Supabase workspace.",
+  description: "Track accounts, budgets, goals, investments, credit cards and recurring payments across mobile and web in your private workspace.",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icons/dailywise-192.png", apple: "/icons/dailywise-192.png" },
   appleWebApp: { capable: true, title: "dailywise", statusBarStyle: "default" },

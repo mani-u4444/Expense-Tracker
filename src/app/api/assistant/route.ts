@@ -28,7 +28,7 @@ function failure(error: unknown, fallback = 400) {
   if (error instanceof ApiError) return reply({ error: error.message }, error.status);
   const message = error instanceof Error ? error.message : "Something went wrong.";
   // authenticatedUser() throws these two messages; the existing routes answer them with 401 as well.
-  if (/^(Sign in to your Supabase|Your session has expired)/.test(message)) return reply({ error: message }, 401);
+  if (/^(Please sign in|Sign in to your|Your session has expired)/.test(message)) return reply({ error: message }, 401);
   if (fallback >= 500) { console.error("[assistant]", error); return reply({ error: "The assistant hit an unexpected problem. Please try again." }, fallback); }
   return reply({ error: message }, fallback);
 }
@@ -47,7 +47,7 @@ async function statusOf(userId: string) {
 }
 
 export async function GET(request: Request) {
-  if (!supabaseConfigured()) return reply({ error: "Supabase is not configured." }, 503);
+  if (!supabaseConfigured()) return reply({ error: "Account service is not available." }, 503);
   try {
     const user = await authenticatedUser(request);
     return reply(await statusOf(user.id));
@@ -55,13 +55,13 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  if (!supabaseConfigured()) return reply({ error: "Supabase is not configured." }, 503);
+  if (!supabaseConfigured()) return reply({ error: "Account service is not available." }, 503);
   try {
     const user = await authenticatedUser(request);
     const body = await bodyOf(request);
     const id = providerFrom(body.provider);
     const preset = providerById(id);
-    if (!encryptionReady()) throw new ApiError("Set API_KEY_ENCRYPTION_SECRET in Vercel (at least 24 random characters) to save your API keys securely.", 400);
+    if (!encryptionReady()) throw new ApiError("Secure key storage is not configured on this server yet.", 400);
 
     const state = await readAssistantState(user.id);
     const existing = state.entries[id];
@@ -92,7 +92,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!supabaseConfigured()) return reply({ error: "Supabase is not configured." }, 503);
+  if (!supabaseConfigured()) return reply({ error: "Account service is not available." }, 503);
   try {
     const user = await authenticatedUser(request);
     const body = await bodyOf(request);
@@ -116,7 +116,7 @@ function foldSystem(system: string, history: Msg[]): Msg[] {
 }
 
 export async function POST(request: Request) {
-  if (!supabaseConfigured()) return reply({ error: "Supabase is not configured." }, 503);
+  if (!supabaseConfigured()) return reply({ error: "Account service is not available." }, 503);
   try {
     const user = await authenticatedUser(request);
     const body = (await request.json().catch(() => null)) as { messages?: unknown; today?: unknown; currency?: unknown } | null;

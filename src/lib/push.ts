@@ -21,7 +21,7 @@ export type PushMessage = {
 export const pushConfigured = () => Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && process.env.VAPID_SUBJECT);
 
 export async function sendPush(subscription: typeof pushSubscriptions.$inferSelect, message: PushMessage): Promise<boolean> {
-  if (!pushConfigured()) throw new Error("Web Push VAPID keys are not configured.");
+  if (!pushConfigured()) throw new Error("Push notifications are not configured on this server.");
   webpush.setVapidDetails(process.env.VAPID_SUBJECT!, process.env.VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
   try {
     await webpush.sendNotification(

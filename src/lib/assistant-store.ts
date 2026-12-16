@@ -21,7 +21,7 @@ export type AssistantState = { active: ProviderId | null; share: boolean; entrie
 
 function encryptionKey() {
   const secret = process.env.API_KEY_ENCRYPTION_SECRET;
-  if (!secret || secret.length < 24) throw new Error("Set API_KEY_ENCRYPTION_SECRET in Vercel (at least 24 random characters) to save your API keys securely.");
+  if (!secret || secret.length < 24) throw new Error("Secure key storage is not configured on this server yet.");
   return createHash("sha256").update(secret).digest();
 }
 function encrypt(value: string) {

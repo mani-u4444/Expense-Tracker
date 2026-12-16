@@ -337,6 +337,49 @@
 .settings-group-body>.settings-panel:only-child{grid-column:1/-1}
 .settings-group-body>.profile-panel{grid-column:1/-1}
 
+/* 12. 6-Jars budgeting method opt-in selector (Sign-up & Settings) */
+.jars-opt-block{display:flex;flex-direction:column;gap:7px;margin:2px 0 12px}
+.jars-opt-label{font-size:11px;font-weight:800;color:#556076}
+.dark-app .jars-opt-label{color:#b6bfd4}
+.jars-opt-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.jars-opt-card{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:4px;
+  padding:11px 11px 10px;
+  border:1.5px solid var(--line);
+  border-radius:12px;
+  background:var(--surface);
+  color:var(--text);
+  text-align:left;
+  transition:.16s;
+  cursor:pointer;
+}
+.jars-opt-card:hover{border-color:color-mix(in srgb,var(--purple) 45%,var(--line));transform:translateY(-1px)}
+.jars-opt-card.on{
+  border-color:var(--purple);
+  background:color-mix(in srgb,var(--purple) 8%,var(--surface));
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--purple) 15%,transparent);
+}
+.jars-opt-icon{
+  width:28px;
+  height:28px;
+  border-radius:8px;
+  display:grid;
+  place-items:center;
+  background:var(--bg);
+  color:var(--muted);
+  margin-bottom:2px;
+}
+.jars-opt-card.on .jars-opt-icon{background:var(--purple);color:#fff}
+.jars-opt-card strong{font:800 12px 'Plus Jakarta Sans',sans-serif;color:var(--text);line-height:1.25}
+.jars-opt-card small{font-size:10px;color:var(--muted);line-height:1.35;margin:0}
+.jars-opt-hint{font-size:10px;color:var(--muted);margin:0}
+.settings-field.jars-opt-field{flex-direction:column!important;align-items:stretch!important;gap:11px!important}
+.settings-field.jars-opt-field .jars-opt-card small{margin-top:1px}
+@media(max-width:440px){.jars-opt-grid{grid-template-columns:1fr}}
+
 @media(max-width:1180px){.ri-nw-pills{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:980px){
   .ri-top-grid,.ri-charts{grid-template-columns:1fr}

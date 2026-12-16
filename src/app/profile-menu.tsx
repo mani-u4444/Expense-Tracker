@@ -36,7 +36,7 @@ export default function ProfileMenu({ connected, profile, onProfile, onSettings,
         <div className="profile-dropdown" role="menu">
           <div className="profile-dropdown-head">
             <Avatar profile={profile} fallback={displayName} large />
-            <div><strong>{displayName}</strong><small>{connected ? profile.email || "Supabase account" : "Sample records · this browser only"}</small></div>
+            <div><strong>{displayName}</strong><small>{connected ? profile.email || "Personal account" : "Sample records · this browser only"}</small></div>
           </div>
           <button role="menuitem" onClick={() => { setOpen(false); onProfile(); }}><UserRound size={16} /><span><strong>My Profile</strong><small>{connected ? "Photo, name and contact details" : "View profile options"}</small></span></button>
           <button role="menuitem" onClick={() => { setOpen(false); onSettings(); }}><Settings2 size={16} /><span><strong>Settings</strong><small>Appearance, notifications, data</small></span></button>

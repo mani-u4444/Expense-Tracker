@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   if (!process.env.CRON_SECRET || request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  if (!process.env.SUPABASE_DATABASE_URL) return Response.json({ error: "Supabase database URL is not configured." }, { status: 503 });
+  if (!process.env.SUPABASE_DATABASE_URL) return Response.json({ error: "Storage service is not configured." }, { status: 503 });
   if (!pushConfigured()) return Response.json({ ok: true, skipped: "VAPID is not configured." });
   try {
     const preferences = await db.select().from(notificationPreferences);

@@ -4,10 +4,10 @@ import { db } from "@/db";
 import { financeRecords } from "@/db/schema";
 import { blankData, entities, starterData, type Entity, type FinanceData, type RecordItem } from "@/lib/finance";
 
-export async function loadFinanceData(userId: string): Promise<FinanceData> {
+export async function loadFinanceData(userId: string, options?: { useJars?: boolean }): Promise<FinanceData> {
   let rows = await db.select().from(financeRecords).where(eq(financeRecords.userId, userId));
   if (!rows.length) {
-    const initial = starterData();
+    const initial = starterData(options);
     const values = entities.flatMap(entity => initial[entity].map(item => ({ userId, entity, recordId: String(item.id), payload: item })));
     if (values.length) await db.insert(financeRecords).values(values).onConflictDoNothing();
     rows = await db.select().from(financeRecords).where(eq(financeRecords.userId, userId));

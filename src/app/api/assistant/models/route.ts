@@ -15,7 +15,7 @@ export const maxDuration = 30;
  * or, if none, the one saved for that provider. The key is only ever sent to the provider.
  */
 export async function POST(request: Request) {
-  if (!supabaseConfigured()) return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
+  if (!supabaseConfigured()) return NextResponse.json({ error: "Account service is not available." }, { status: 503 });
   try {
     const user = await authenticatedUser(request);
     const body = ((await request.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof ApiError) return NextResponse.json({ error: error.message }, { status: error.status });
     const message = error instanceof Error ? error.message : "Could not load the models.";
-    if (/^(Sign in to your Supabase|Your session has expired)/.test(message)) return NextResponse.json({ error: message }, { status: 401 });
+    if (/^(Please sign in|Sign in to your|Your session has expired)/.test(message)) return NextResponse.json({ error: message }, { status: 401 });
     console.error("[assistant/models]", error);
     return NextResponse.json({ error: "Could not load the models. Please try again." }, { status: 500 });
   }

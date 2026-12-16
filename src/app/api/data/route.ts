@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { authenticatedUser, supabaseConfigured } from "@/lib/supabase-server";
 import { loadFinanceData, saveFinanceRecord } from "@/lib/finance-store";
-import { defaultSidebarOrder, isEntity, sheets, type Entity, type FinanceData, type RecordItem } from "@/lib/finance";
+import { defaultSidebarOrder, isEntity, isJarsEnabled, sheets, type Entity, type FinanceData, type RecordItem } from "@/lib/finance";
 import { accountCash, allocationsFor, amount, budgetCarryIn, budgetFunded, budgetRemaining, budgetSpent, goalSaved, investmentRemainingQuantity, jarAvailableAt, jarCash } from "@/lib/ledger";
 import { cardOutstanding, debtOutstanding, isCreditPurchase } from "@/lib/liabilities";
 import { transferProblem } from "@/lib/transfers";
@@ -13,6 +13,7 @@ import { FREQUENCIES } from "@/lib/recurrence";
 export const dynamic = "force-dynamic";
 
 function validate(data: FinanceData, entity: Entity, action: string, item: RecordItem) {
+  const useJars = isJarsEnabled(data);
   const old = data[entity].find(row => row.id === item.id);
   if (action === "create" && old) throw new Error("This record already exists. Refresh and try again.");
   if (action !== "create" && !old) throw new Error("This record no longer exists. Refresh and try again.");
@@ -26,7 +27,7 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
     if (entity === "creditCards" && data.transactions.some(t => t.cardId === item.id)) throw new Error("This credit card has purchases or payments. Delete those entries first.");
     if (entity === "investments" && (data.chitContributions.some(entry => entry.investmentId === item.id) || data.investmentSales.some(sale => sale.investmentId === item.id))) throw new Error("Remove linked installments and sale records before deleting this investment.");
     if (entity === "chitContributions" && data.investmentSales.some(sale => sale.investmentId === item.investmentId)) throw new Error("Remove the chit payout before changing its contribution history.");
-    if (entity === "accounts" && (data.jars.some(j => j.accountId === item.id) || data.investments.some(i => i.accountId === item.id) || data.transactions.some(t => t.accountId === item.id || (!t.accountId && t.account === item.name) || allocationsFor(t).some(a => a.accountId === item.id)) || data.investmentSales.some(sale => sale.accountId === item.id))) throw new Error("This account is in use. Move its jars and records before deleting it.");
+    if (entity === "accounts" && (data.jars.some(j => j.accountId === item.id) || data.investments.some(i => i.accountId === item.id) || data.recurring.some(r => r.accountId === item.id) || data.transactions.some(t => t.accountId === item.id || (!t.accountId && t.account === item.name) || allocationsFor(t).some(a => a.accountId === item.id)) || data.investmentSales.some(sale => sale.accountId === item.id))) throw new Error("This account is in use. Move its linked records before deleting it.");
     return;
   }
   if (entity === "jarTransfers") {
@@ -115,8 +116,8 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
       const account = data.accounts.find(a => a.id === jar?.accountId);
       if (!jar || !account || item.accountId !== account.id || item.account !== account.name) throw new Error("The transaction's account must match the jar's mapped account.");
     } else {
-      if (action === "create" && data.jars.length && loanAction !== "cardPayment") throw new Error("Choose a jar for this transaction.");
-      if (!data.accounts.some(a => item.accountId ? a.id === item.accountId : a.name === item.account)) throw new Error("Choose a valid account.");
+      if (action === "create" && useJars && data.jars.length && loanAction !== "cardPayment") throw new Error("Choose a jar for this transaction.");
+      if (item.paymentMethod !== "credit" && !data.accounts.some(a => item.accountId ? a.id === item.accountId : a.name === item.account)) throw new Error("Choose a valid account.");
     }
     if (item.recurringId) {
       const schedule = data.recurring.find(entry => entry.id === item.recurringId);
@@ -137,7 +138,7 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
     if (amount(item.amount) <= 0 || !data.categories.some(c => c.name === item.category && c.type === "expense")) throw new Error("Select an expense category and a positive monthly limit.");
     if (item.jarId && !data.jars.some(j => j.id === item.jarId)) throw new Error("Choose a valid jar for this budget.");
     if (old && data.budgetTransfers.some(t => t.budgetId === old.id) && (old.jarId !== item.jarId || old.category !== item.category)) throw new Error("A funded budget's jar and category cannot change. Remove its funding entries first.");
-    if (data.budgets.some(b => b.id !== item.id && b.category === item.category && b.jarId === item.jarId)) throw new Error("This category already has a budget for that jar.");
+    if (data.budgets.some(b => b.id !== item.id && b.category === item.category && b.jarId === item.jarId)) throw new Error(item.jarId ? "This category already has a budget for that jar." : "This category already has a budget.");
   }
   if (entity === "goals") {
     if (!String(item.name || "").trim() || amount(item.target) <= 0) throw new Error("Enter a name and a positive savings target.");
@@ -205,12 +206,17 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
     if (item.menuSide !== "" && item.menuSide !== undefined && item.menuSide !== "left" && item.menuSide !== "right") {
       throw new Error("Menu position must be left or right.");
     }
+    if (item.useJars !== "" && item.useJars !== undefined && item.useJars !== "yes" && item.useJars !== "no") {
+      throw new Error("Invalid 6-jars preference.");
+    }
   }
   if (entity === "investments") {
-    const jar = data.jars.find(j => j.id === item.jarId);
-    const account = data.accounts.find(a => a.id === jar?.accountId);
-    if (!jar || !account || account.id !== item.accountId) throw new Error("Choose an investment jar with a mapped account.");
-    if (old && (old.jarId !== item.jarId || old.accountId !== item.accountId)) throw new Error("An existing asset's funding jar cannot be changed. Create a new asset for a different jar.");
+    const jar = item.jarId ? data.jars.find(j => j.id === item.jarId) : undefined;
+    const allowJarless = !useJars || Boolean(old && !old.jarId);
+    const account = jar ? data.accounts.find(a => a.id === jar.accountId) : allowJarless ? data.accounts.find(a => a.id === item.accountId) : undefined;
+    if (item.jarId && (!jar || !account || account.id !== item.accountId)) throw new Error("Choose an investment jar with a mapped account.");
+    if (!item.jarId && (!allowJarless || !account)) throw new Error(useJars ? "Choose an investment jar with a mapped account." : "Choose a funding account for this investment.");
+    if (old && (old.jarId !== item.jarId || old.accountId !== item.accountId)) throw new Error("An existing asset's funding source cannot be changed. Create a new asset for a different source.");
     if (old && data.investmentSales.some(sale => sale.investmentId === item.id) && (amount(old.quantity) !== amount(item.quantity) || amount(old.invested) !== amount(item.invested) || old.purchaseDate !== item.purchaseDate || old.assetType !== item.assetType)) throw new Error("An investment with sales cannot change its original quantity, cost, date or type.");
     if (!String(item.name || "").trim() || amount(item.quantity) <= 0 || !item.purchaseDate) throw new Error("Enter an asset name, quantity, and start or purchase date.");
     if (item.assetType === "Chit fund") {
@@ -222,14 +228,14 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
     if (String(item.purchaseDate) > new Date().toISOString().slice(0, 10)) throw new Error("Purchase date cannot be in the future.");
     if (item.valueMode === "dynamic" && (!["goldapi", "mfapi", "finnhub", "twelvedata"].includes(String(item.quoteProvider)) || !/^[A-Za-z0-9._:\/-]{1,32}$/.test(String(item.symbol)))) throw new Error("Dynamic assets need a supported quote provider and symbol.");
     const additional = amount(item.invested) - (old ? amount(old.invested) : 0);
-    if (additional > 0 && jarAvailableAt(data, String(jar.id), new Date().toISOString().slice(0, 10)) + 0.001 < additional) throw new Error("Not enough unreserved cash in this jar. Add income or opening jar cash first.");
-    if (additional > 0 && accountCash(data, account) + 0.001 < additional) throw new Error("Not enough available cash in the jar's mapped account.");
+    if (additional > 0 && jar && useJars && jarAvailableAt(data, String(jar.id), new Date().toISOString().slice(0, 10)) + 0.001 < additional) throw new Error("Not enough unreserved cash in this jar. Add income or opening jar cash first.");
+    if (additional > 0 && account && accountCash(data, account) + 0.001 < additional) throw new Error("Not enough available cash in the selected account.");
   }
   if (entity === "investmentSales") {
     const asset = data.investments.find(investment => investment.id === item.investmentId);
-    const jar = data.jars.find(entry => entry.id === item.jarId);
-    const account = data.accounts.find(entry => entry.id === jar?.accountId);
-    if (!asset || !jar || !account || item.accountId !== account.id) throw new Error("Choose an investment and a valid destination jar with a mapped bank account.");
+    const jar = item.jarId ? data.jars.find(entry => entry.id === item.jarId) : undefined;
+    const account = jar ? data.accounts.find(entry => entry.id === jar.accountId) : (!useJars ? data.accounts.find(entry => entry.id === item.accountId) : undefined);
+    if (!asset || !account || item.accountId !== account.id || (item.jarId && !jar) || (!item.jarId && useJars)) throw new Error(useJars ? "Choose an investment and a valid destination jar with a mapped bank account." : "Choose an investment and a valid destination bank account.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(item.date)) || String(item.date) < String(asset.purchaseDate) || String(item.date) > new Date().toISOString().slice(0, 10)) throw new Error("Sale date must be between the purchase date and today.");
     if (!Number.isFinite(Number(item.quantity)) || amount(item.quantity) <= 0 || !Number.isFinite(Number(item.proceeds)) || amount(item.proceeds) <= 0 || amount(item.fees) < 0 || amount(item.fees) >= amount(item.proceeds)) throw new Error("Enter a valid sold quantity, gross proceeds, and fees below proceeds.");
     const previous = old?.investmentId === asset.id ? amount(old.quantity) : 0;
@@ -238,15 +244,18 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
   }
   if (entity === "chitContributions") {
     const chit = data.investments.find(asset => asset.id === item.investmentId && asset.assetType === "Chit fund");
-    const jar = data.jars.find(entry => entry.id === chit?.jarId);
-    const account = data.accounts.find(entry => entry.id === jar?.accountId);
-    if (!chit || !jar || !account || item.jarId !== jar.id || item.accountId !== account.id) throw new Error("Choose a chit fund funded by a valid jar and account.");
+    const jar = chit?.jarId ? data.jars.find(entry => entry.id === chit.jarId) : undefined;
+    const account = jar ? data.accounts.find(entry => entry.id === jar.accountId) : data.accounts.find(entry => entry.id === chit?.accountId);
+    const jarOk = jar ? (item.jarId === jar.id || (!useJars && !item.jarId)) : (!item.jarId && (!useJars || !chit?.jarId));
+    if (!chit || !account || !jarOk || item.accountId !== account.id) throw new Error(useJars ? "Choose a chit fund funded by a valid jar and account." : "Choose a chit fund funded by a valid bank account.");
     if (data.investmentSales.some(sale => sale.investmentId === chit.id)) throw new Error("This chit fund has been paid out. Remove the payout before adding installments.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(item.date)) || String(item.date) < String(chit.purchaseDate) || String(item.date) > new Date().toISOString().slice(0, 10) || amount(item.amount) <= 0) throw new Error("Enter a positive installment with a date after the chit start date and no later than today.");
     if (amount(chit.chitOpeningPaidMonths) + data.chitContributions.filter(entry => entry.investmentId === chit.id && entry.id !== item.id).length + 1 > amount(chit.chitTotalMonths)) throw new Error("All installments for this chit fund have already been recorded.");
-    const previousAtDate = old && old.jarId === jar.id && String(old.date) <= String(item.date) ? amount(old.amount) : 0;
-    if (jarAvailableAt(data, String(jar.id), String(item.date)) + previousAtDate + .001 < amount(item.amount)) throw new Error("Not enough available jar cash for this installment.");
-    if (accountCash(data, account) + (old ? amount(old.amount) : 0) + .001 < amount(item.amount)) throw new Error("Not enough cash in the mapped bank account for this installment.");
+    if (jar && useJars) {
+      const previousAtDate = old && old.jarId === jar.id && String(old.date) <= String(item.date) ? amount(old.amount) : 0;
+      if (jarAvailableAt(data, String(jar.id), String(item.date)) + previousAtDate + .001 < amount(item.amount)) throw new Error("Not enough available jar cash for this installment.");
+    }
+    if (accountCash(data, account) + (old ? amount(old.amount) : 0) + .001 < amount(item.amount)) throw new Error("Not enough cash in the bank account for this installment.");
   }
   if (entity === "recurring") {
     const meta = FREQUENCIES.find(entry => entry.id === String(item.frequency || "monthly")) || null;
@@ -255,7 +264,13 @@ function validate(data: FinanceData, entity: Entity, action: string, item: Recor
     if (meta.kind === "months" && (amount(item.dayOfMonth) < 1 || amount(item.dayOfMonth) > 31 || !Number.isInteger(Number(item.dayOfMonth)))) throw new Error("Enter a name, amount, and day of month (1–31).");
     if (meta.id === "customDays" && (!Number.isInteger(Number(item.intervalDays)) || Number(item.intervalDays) < 1 || Number(item.intervalDays) > 3650)) throw new Error("Choose an interval between 1 and 3650 days.");
     if (meta.kind === "days" && !/^\d{4}-\d{2}-\d{2}$/.test(String(item.startDate || ""))) throw new Error("Choose the date of the first payment.");
-    if (!data.jars.some(j => j.id === item.jarId)) throw new Error("Choose a jar with a mapped account for this payment.");
+    if (useJars) {
+      if (!data.jars.some(j => j.id === item.jarId) && !(old && !old.jarId && data.accounts.some(a => a.id === item.accountId))) throw new Error("Choose a jar with a mapped account for this payment.");
+    } else {
+      const hasAccount = data.accounts.some(a => a.id === item.accountId);
+      const hasLegacyJar = Boolean(item.jarId && data.jars.some(j => j.id === item.jarId));
+      if (!hasAccount && !hasLegacyJar) throw new Error("Choose an account for this payment.");
+    }
   }
 }
 
@@ -263,7 +278,13 @@ export async function GET(request: Request) {
   if (!supabaseConfigured()) return NextResponse.json({ configured: false, connected: false });
   try {
     const user = await authenticatedUser(request);
-    const data = await loadFinanceData(user.id);
+    // Optional initial preference sent by the client right after sign-up (e.g. Google OAuth).
+    // Only used by loadFinanceData when seeding a brand-new empty workspace; ignored for existing users.
+    const headerPref = request.headers.get("x-initial-use-jars");
+    const initialUseJars = user.useJarsPreference !== undefined
+      ? user.useJarsPreference
+      : headerPref === "no" ? false : headerPref === "yes" ? true : undefined;
+    const data = await loadFinanceData(user.id, initialUseJars === undefined ? undefined : { useJars: initialUseJars });
     return NextResponse.json({ configured: true, connected: true, user: { name: user.email?.split("@")[0] || "Your workspace", email: user.email }, data });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not load data." }, { status: 401 });
@@ -271,7 +292,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!supabaseConfigured()) return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
+  if (!supabaseConfigured()) return NextResponse.json({ error: "Account service is not available." }, { status: 503 });
   try {
     const user = await authenticatedUser(request);
     const input = await request.json();

@@ -36,7 +36,7 @@ function encryptionKey(): Buffer {
     throw new BrokerApiError(
       "upstox",
       "CONFIG_MISSING",
-      "Set API_KEY_ENCRYPTION_SECRET in your environment (at least 24 random characters) to store broker credentials securely.",
+      "Secure credential storage is not configured on this server yet.",
     );
   }
   return createHash("sha256").update(secret).digest();

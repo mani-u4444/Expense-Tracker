@@ -55,7 +55,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (!supabaseConfigured()) {
-    return NextResponse.json({ error: "Sign in with Supabase to connect a real broker account. You can still explore the sample portfolio in Demo Mode." }, { status: 503 });
+    return NextResponse.json({ error: "Sign in to your account to connect a real broker. You can still explore the sample portfolio in Demo Mode." }, { status: 503 });
   }
   try {
     const user = await authenticatedUser(request);
@@ -171,7 +171,7 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   if (!supabaseConfigured()) {
-    return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
+    return NextResponse.json({ error: "Account service is not available." }, { status: 503 });
   }
   try {
     const user = await authenticatedUser(request);

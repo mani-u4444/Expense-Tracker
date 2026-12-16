@@ -1,4 +1,4 @@
-import type { FinanceData, RecordItem } from "./finance";
+import { isJarsEnabled, type FinanceData, type RecordItem } from "./finance";
 import { isCreditPurchase, isOperatingTransaction } from "./liabilities";
 import { occurrencesInMonth, recurringMonthSummary } from "./recurrence";
 
@@ -130,7 +130,8 @@ export function jarCashAt(data: FinanceData, jarId: string, date: string): numbe
   return Math.round((opening + transactions - invested - chitPayments + saleProceeds + jarTransferDelta(data, jarId, date)) * 100) / 100;
 }
 export function budgetSpent(data: FinanceData, budget: RecordItem, month: string, date = `${month}-31`): number {
-  return data.transactions.filter(t => t.type === "expense" && isOperatingTransaction(t) && t.category === budget.category && (!budget.jarId || t.jarId === budget.jarId) && String(t.date).startsWith(month) && String(t.date) <= date).reduce((sum, t) => sum + amount(t.amount), 0);
+  const scopeByJar = isJarsEnabled(data) && Boolean(budget.jarId);
+  return data.transactions.filter(t => t.type === "expense" && isOperatingTransaction(t) && t.category === budget.category && (!scopeByJar || t.jarId === budget.jarId) && String(t.date).startsWith(month) && String(t.date) <= date).reduce((sum, t) => sum + amount(t.amount), 0);
 }
 export function budgetFunded(data: FinanceData, budgetId: string, month: string, date = `${month}-31`): number {
   return data.budgetTransfers.filter(t => t.budgetId === budgetId && String(t.date).startsWith(month) && String(t.date) <= date).reduce((sum, t) => sum + amount(t.amount), 0);
@@ -140,7 +141,8 @@ const monthFromNumber = (value: number) => `${Math.floor(value / 12)}-${String(v
 export function budgetCarryIn(data: FinanceData, budget: RecordItem, month: string): number {
   const target = monthNumber(month);
   if (!Number.isFinite(target)) return 0;
-  const relevant = [String(budget.createdAt || "").slice(0, 7), ...data.budgetTransfers.filter(t => t.budgetId === budget.id).map(t => String(t.date).slice(0, 7)), ...data.transactions.filter(t => t.type === "expense" && isOperatingTransaction(t) && t.category === budget.category && (!budget.jarId || t.jarId === budget.jarId)).map(t => String(t.date).slice(0, 7))].filter(value => /^\d{4}-\d{2}$/.test(value)).map(monthNumber).filter(value => value <= target);
+  const scopeByJar = isJarsEnabled(data) && Boolean(budget.jarId);
+  const relevant = [String(budget.createdAt || "").slice(0, 7), ...data.budgetTransfers.filter(t => t.budgetId === budget.id).map(t => String(t.date).slice(0, 7)), ...data.transactions.filter(t => t.type === "expense" && isOperatingTransaction(t) && t.category === budget.category && (!scopeByJar || t.jarId === budget.jarId)).map(t => String(t.date).slice(0, 7))].filter(value => /^\d{4}-\d{2}$/.test(value)).map(monthNumber).filter(value => value <= target);
   if (!relevant.length) return 0;
   const createdMonth = String(budget.createdAt || "").slice(0, 7);
   const first = Math.max(target - 120, /^\d{4}-\d{2}$/.test(createdMonth) ? monthNumber(createdMonth) : Math.min(...relevant));

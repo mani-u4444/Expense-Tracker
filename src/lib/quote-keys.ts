@@ -9,7 +9,7 @@ export const keyProviders: KeyProvider[] = ["finnhub", "twelvedata"];
 const envKey = (provider: KeyProvider) => provider === "finnhub" ? process.env.FINNHUB_API_KEY : process.env.TWELVEDATA_API_KEY;
 function encryptionKey() {
   const secret = process.env.API_KEY_ENCRYPTION_SECRET;
-  if (!secret || secret.length < 24) throw new Error("Set API_KEY_ENCRYPTION_SECRET in Vercel (at least 24 random characters) to save your API keys securely.");
+  if (!secret || secret.length < 24) throw new Error("Secure key storage is not configured on this server yet.");
   return createHash("sha256").update(secret).digest();
 }
 function encrypt(value: string) {

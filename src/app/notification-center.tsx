@@ -19,7 +19,7 @@ import { amount, budgetCarryIn, budgetSpent } from "@/lib/ledger";
 import { cardOutstanding } from "@/lib/liabilities";
 import { addDays, upcomingCardReminders } from "@/lib/notification-planner";
 import { frequencyLabel, occurrencePaid, occurrencesInRange } from "@/lib/recurrence";
-import type { Entity, FinanceData, RecordItem } from "@/lib/finance";
+import { isJarsEnabled, type Entity, type FinanceData, type RecordItem } from "@/lib/finance";
 import type { ToastItem } from "./toast";
 import type { ConfirmFn } from "./confirm-dialog";
 
@@ -172,7 +172,9 @@ export default function NotificationCenter({ data, currency, history, onClearHis
     const todayMs = Date.parse(`${today}T00:00:00Z`);
     for (const recurring of data.recurring) {
       if (recurring.active === "no") continue;
+      const useJars = isJarsEnabled(data);
       const jar = data.jars.find(j => j.id === recurring.jarId);
+      const acct = data.accounts.find(a => a.id === (recurring.accountId || jar?.accountId));
       for (const due of occurrencesInRange(recurring, from, to)) {
         if (occurrencePaid(recurring, data, due)) continue;
         const daysAway = Math.round((Date.parse(`${due}T00:00:00Z`) - todayMs) / 86_400_000);
@@ -184,7 +186,7 @@ export default function NotificationCenter({ data, currency, history, onClearHis
           tone: overdue || dueToday ? "danger" : daysAway <= 2 ? "warn" : "info",
           badge: overdue ? `${Math.abs(daysAway)}d overdue` : dueToday ? "Due today" : `In ${daysAway}d`,
           title: String(recurring.name),
-          subtitle: `${shortDate(due)} · ${frequencyLabel(recurring)} · ${jar?.name || "Unmapped jar"}`,
+          subtitle: `${shortDate(due)} · ${frequencyLabel(recurring)} · ${useJars ? (jar?.name || "Unmapped jar") : (acct?.name || "Account")}`,
           amountText: formatMoney(amount(recurring.amount), currency),
           sortRank: overdue ? daysAway : dueToday ? 1 : 12 + daysAway,
           targetView: "recurring",
@@ -252,17 +254,20 @@ export default function NotificationCenter({ data, currency, history, onClearHis
     markRead(item.id);
     if (item.recurring) {
       const { record, due } = item.recurring;
-      const jar = data.jars.find(j => j.id === record.jarId);
-      const account = data.accounts.find(a => a.id === jar?.accountId);
-      if (!jar || !account) {
-        say("Map this payment to a jar with an account before recording it.");
+      const useJars = isJarsEnabled(data);
+      const linkedJar = data.jars.find(j => j.id === record.jarId);
+      const jar = useJars ? linkedJar : undefined;
+      const account = data.accounts.find(a => a.id === (jar?.accountId || record.accountId || linkedJar?.accountId));
+      if ((useJars && !jar) || !account) {
+        say(useJars ? "Map this payment to a jar with an account before recording it." : "Link this payment to an account before recording it.");
         return;
       }
+      const sourceLabel = jar ? `${jar.name} · ${account.name}` : String(account.name);
       const ok = confirm
         ? await confirm({
             title: `Mark ${record.name} as paid?`,
             message: `Record ${formatMoney(amount(record.amount), currency)} for ${shortDate(due)} as an expense.`,
-            detail: `From ${jar.name} · ${account.name}`,
+            detail: `From ${sourceLabel}`,
             confirmLabel: "Record payment",
             tone: "success",
             icon: "check",
@@ -281,7 +286,7 @@ export default function NotificationCenter({ data, currency, history, onClearHis
           accountId: account.id,
           note: record.name,
           createdAt: new Date().toISOString(),
-          jarId: jar.id,
+          jarId: jar ? jar.id : "",
           allocations: "",
           recurringId: record.id,
         });

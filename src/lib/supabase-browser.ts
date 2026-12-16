@@ -11,7 +11,7 @@ export function getSupabase(): SupabaseClient | null {
 }
 export async function authHeaders(): Promise<Record<string, string>> {
   const supabase = getSupabase();
-  if (!supabase) throw new Error("Supabase is not configured.");
+  if (!supabase) throw new Error("Account service is not available.");
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error("Please sign in to save changes.");
   return { Authorization: `Bearer ${session.access_token}` };

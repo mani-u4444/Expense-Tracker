@@ -27,7 +27,7 @@ export default function NavIconSettings({ items, data, commit, say }: Props) {
   const reset = (id: string, label: string) => { const next = { ...custom }; delete next[id]; void save(next, `${label} is back to its original icon.`); };
 
   return <section className="panel settings-panel nav-icons-panel">
-    <div className="settings-heading"><span className="settings-icon violet"><Shapes size={21} /></span><div><h2>Section icons</h2><p>Choose your own icon for Overview, Transactions, Money jars and every other section.</p></div></div>
+    <div className="settings-heading"><span className="settings-icon violet"><Shapes size={21} /></span><div><h2>Section icons</h2><p>Choose your own icon for Overview, Transactions, Budgets and every other section.</p></div></div>
     <div className="nav-icon-list">
       {items.map(item => <div className="nav-icon-row" key={item.id}>
         <IconPicker compact value={custom[item.id] || ""} fallbackIcon={item.icon} label={`Change icon for ${item.label}`} onChange={name => set(item.id, name, item.label)} />

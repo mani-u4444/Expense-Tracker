@@ -533,7 +533,7 @@ export default function BrokerPortfolioWorkspace({ connected, say, onAddManualMf
         <div className="bp-banner demo">
           <Info size={16} />
           <div>
-            <strong>Viewing sample multi-broker data (Upstox + Zerodha).</strong> All figures are illustrative for testing the dashboard, live P&amp;L simulator, charts, order book, FIFO realized P&amp;L, and mutual funds. {connected ? "Click Connect Broker Account to link your real trading account." : "Sign in to your Supabase account to connect your real broker via official OAuth/API tokens."}
+            <strong>Viewing sample multi-broker data (Upstox + Zerodha).</strong> All figures are illustrative for testing the dashboard, live P&amp;L simulator, charts, order book, FIFO realized P&amp;L, and mutual funds. {connected ? "Click Connect Broker Account to link your real trading account." : "Sign in to your account to connect your real broker via official OAuth/API tokens."}
           </div>
         </div>
       )}
