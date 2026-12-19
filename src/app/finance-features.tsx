@@ -40,6 +40,14 @@ export default function FinanceFeatures({ view, data, month, setMonth, currency,
   const [quotePrice, setQuotePrice] = useState("");
   const [quoteSaving, setQuoteSaving] = useState(false);
   const [paying, setPaying] = useState("");
+  const [selectedRecurringId, setSelectedRecurringId] = useState("");
+  const selectedRecurring = data.recurring.find(r => r.id === selectedRecurringId);
+  useEffect(() => {
+    if (view !== "recurring" || !selectedRecurring) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelectedRecurringId(""); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [view, selectedRecurring]);
   const [quotes, setQuotes] = useState<Record<string, QuoteResult>>({});
   const [refreshing, setRefreshing] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState("");
@@ -134,29 +142,138 @@ export default function FinanceFeatures({ view, data, month, setMonth, currency,
       </>}
     </>}
     {view === "recurring" && <>
-      <div className="page-heading"><div><div className="eyebrow">NEVER LOSE TRACK OF A BILL</div><h1>Recurring payments</h1><p>Weekly, fortnightly, monthly, yearly or any custom rhythm — every payment on its own schedule.</p></div><button className="primary-btn heading-btn" onClick={() => open("recurring")}><Plus size={18} /> Add payment</button></div>
-      <div className="feature-toolbar"><div><h2>{monthName(month)} payments</h2><p>Payments are not charged automatically. Mark them paid when you make them.</p></div><div className="period-control"><button aria-label="Previous month" onClick={() => setMonth(moveMonth(month, -1))}><ChevronLeft size={17} /></button><span><CalendarDays size={15} /> {monthName(month)}</span><button aria-label="Next month" onClick={() => setMonth(moveMonth(month, 1))}><ChevronRight size={17} /></button></div></div>
-      <div className="feature-stats"><div><span>Planned this month</span><strong>{format(recurringTotal, currency)}</strong><small>{totalOccurrences} due date{totalOccurrences === 1 ? "" : "s"} · {summaries.filter(entry => entry.summary.occurrences.length > 0).length} active payments</small></div><div><span>Already paid</span><strong className="positive">{format(paidTotal, currency)}</strong><small>Recorded as expenses</small></div><div><span>Due or overdue</span><strong>{dueCount}</strong><small>{format(recurringTotal - paidTotal, currency)} not yet recorded</small></div></div>
-      {data.recurring.length ? <div className="recurring-list">{summaries.map(({ payment: r, summary }) => { const jar = data.jars.find(j => j.id === r.jarId); const paused = r.active === "no"; return <div className={`recurring-card ${paused ? "paused" : ""}`} key={r.id}>
-        <div className="recurring-card-head">
-          <div className="recurring-info"><strong>{r.name}</strong><small><span style={{ background: String((useJars ? jar?.color : data.accounts.find(a => a.id === (r.accountId || jar?.accountId))?.color) || "#aeb5c2") }} />{useJars && r.jarId ? <>{jarName(r.jarId)} <i>·</i> </> : null}{accountName(r.accountId || jar?.accountId)} <i>·</i> {r.category}</small></div>
-          <span className="freq-chip"><Repeat2 size={11} />{frequencyLabel(r)}</span>
-          <div className="recurring-card-amount"><strong>{format(amount(r.amount), currency)}</strong><small>per payment</small></div>
-          <div className="recurring-actions"><button title="Edit payment" onClick={() => open("recurring", r)}><Pencil size={16} /></button><button title="Delete payment" onClick={() => remove("recurring", r)}><Trash2 size={16} /></button></div>
-        </div>
-        <div className="recurring-occurrences">
-          {paused ? <div className="occurrence-empty"><Clock3 size={16} /><span>This payment is <strong>paused</strong> — resume it from the edit form to schedule due dates again.</span></div>
-            : summary.occurrences.length ? summary.occurrences.map(date => { const status = occurrenceStatus(r, data, date); const dayDiff = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${todayDate}T00:00:00Z`)) / 86_400_000); const hint = status === "paid" ? "Recorded as an expense" : dayDiff < 0 ? `Overdue by ${-dayDiff} day${dayDiff === -1 ? "" : "s"}` : dayDiff === 0 ? "Due today" : `Due in ${dayDiff} day${dayDiff === 1 ? "" : "s"}`; return <div className="recurring-occurrence" key={date}>
-              <span className={`recurring-date ${status === "overdue" ? "late" : ""}`}><small>{new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short" }).toUpperCase()}</small><strong>{date.slice(-2)}</strong></span>
-              <div className="occurrence-label"><strong>{dateLabel(date)}</strong><small>{hint}{summary.occurrences.length > 1 ? ` · ${summary.paidOccurrences} of ${summary.occurrences.length} paid this month` : ""}</small></div>
-              <span className={`recurring-badge ${status}`}>{status === "paid" ? <Check size={13} /> : status === "overdue" ? <Clock3 size={13} /> : null}{status}</span>
-              <strong>{format(amount(r.amount), currency)}</strong>
-              {status !== "paid" && date <= new Date(new Date().setMonth(new Date().getMonth() + 1, 0)).toISOString().slice(0, 10) && <div className="recurring-actions"><button className="pay-btn" disabled={!!paying} onClick={() => markPaid(r, date)}>{paying === `${r.id}:${date}` ? "Saving..." : "Mark paid"}</button></div>}
-            </div>; })
-            : <div className="occurrence-empty"><CalendarDays size={16} /><span>Nothing due in {monthName(month)}.{summary.nextAfter ? <> Next payment <strong>{dateLabel(summary.nextAfter)}</strong>.</> : " This schedule has ended."}</span></div>}
-        </div>
-      </div>; })}</div> : <div className="feature-empty"><Repeat2 size={30} /><h3>Nothing scheduled yet</h3><p>Add subscriptions, bills, or any expense that repeats — weekly, monthly, yearly or on your own rhythm.</p><button className="primary-btn" onClick={() => open("recurring")}><Plus size={16} /> Add payment</button></div>}
-      <div className="feature-tip"><CreditCard size={20} /><p><strong>How payments work</strong><br />Every payment repeats on its own schedule — weekly, fortnightly, monthly, every 3 or 4 months, every N days, half-yearly or yearly. Each due date is a reminder until you choose “Mark paid”, which records the expense on that date and deducts it from the linked {useJars ? "jar and account" : "account"}. Editing or deleting that expense updates the payment status.</p></div>
+      <div className="page-heading"><div><div className="eyebrow">NEVER LOSE TRACK OF A BILL</div><h1>Recurring payments</h1><p>Weekly, fortnightly, monthly, yearly or custom rhythm. Tap any payment for due dates and actions.</p></div><button className="primary-btn heading-btn" onClick={() => open("recurring")}><Plus size={18} /> Add payment</button></div>
+      <div className="feature-toolbar"><div><h2>{monthName(month)} payments</h2><p>Tap a payment to view all due dates and mark them paid.</p></div><div className="period-control"><button type="button" aria-label="Previous month" onClick={() => setMonth(moveMonth(month, -1))}><ChevronLeft size={17} /></button><span><CalendarDays size={15} /> {monthName(month)}</span><button type="button" aria-label="Next month" onClick={() => setMonth(moveMonth(month, 1))}><ChevronRight size={17} /></button></div></div>
+      <div className="feature-stats"><div><span>Planned this month</span><strong>{format(recurringTotal, currency)}</strong><small>{totalOccurrences} due date{totalOccurrences === 1 ? "" : "s"}</small></div><div><span>Already paid</span><strong className="positive">{format(paidTotal, currency)}</strong><small>Recorded as expenses</small></div><div><span>Due or overdue</span><strong className={dueCount > 0 ? "negative" : ""}>{dueCount}</strong><small>{format(recurringTotal - paidTotal, currency)} remaining</small></div></div>
+      {data.recurring.length ? <div className="cc-grid cc-grid-wide">{summaries.map(({ payment: r, summary }) => {
+        const jar = data.jars.find(j => j.id === r.jarId);
+        const paused = r.active === "no";
+        const badgeDate = summary.due || summary.nextAfter;
+        const multi = summary.occurrences.length > 1;
+        const pillTone = paused ? "" : summary.status === "paid" ? "good" : summary.status === "overdue" ? "danger" : summary.status === "due" ? "warn" : summary.occurrences.length ? "info" : "";
+        const pillLabel = paused ? "Paused" : !summary.occurrences.length ? "Not due" : multi && summary.status !== "paid" ? `${summary.paidOccurrences}/${summary.occurrences.length} paid` : summary.status === "due" ? "Due today" : summary.status;
+        const sourceText = useJars && r.jarId ? jarName(r.jarId) : accountName(r.accountId || jar?.accountId);
+        const dateTone = paused || !summary.occurrences.length ? "muted" : summary.status === "overdue" ? "late" : summary.status === "paid" ? "paid" : "";
+        return (
+          <button type="button" className={`cc-card ${paused ? "cc-paused" : ""}`} key={r.id} onClick={() => setSelectedRecurringId(String(r.id))} aria-label={`Open ${r.name} payment details`}>
+            <div className="cc-top">
+              <span className={`cc-date-badge ${dateTone}`}>
+                {paused || !badgeDate ? <Clock3 size={15} /> : <>
+                  <small>{new Date(`${badgeDate}T12:00:00`).toLocaleDateString("en-US", { month: "short" })}</small>
+                  <strong>{badgeDate.slice(-2)}</strong>
+                </>}
+              </span>
+              <div className="cc-main">
+                <h3>{r.name}</h3>
+                <small>{frequencyLabel(r)} · {sourceText}</small>
+              </div>
+              <div className="cc-val">
+                <strong>{format(amount(r.amount), currency)}</strong>
+                <span className={`cc-pill ${pillTone}`}>{pillLabel}</span>
+              </div>
+              <ChevronRight size={15} className="cc-chev" />
+            </div>
+          </button>
+        );
+      })}</div> : <div className="feature-empty"><Repeat2 size={28} /><h3>Nothing scheduled yet</h3><p>Add subscriptions, bills, or any expense that repeats — weekly, monthly, yearly or on your own rhythm.</p><button className="primary-btn" onClick={() => open("recurring")}><Plus size={16} /> Add payment</button></div>}
+      {selectedRecurring && (() => {
+        const r = selectedRecurring;
+        const summary = recurringMonthSummary(r, data, month);
+        const jar = data.jars.find(j => j.id === r.jarId);
+        const acct = data.accounts.find(a => a.id === (r.accountId || jar?.accountId));
+        const paused = r.active === "no";
+        const lastDayThisMonth = new Date(new Date().setMonth(new Date().getMonth() + 1, 0)).toISOString().slice(0, 10);
+        const nextUnpaid = !paused ? summary.occurrences.find(d => !occurrencePaid(r, data, d) && d <= lastDayThisMonth) : undefined;
+        const monthTotal = amount(r.amount) * summary.occurrences.length;
+        const monthPaid = amount(r.amount) * summary.paidOccurrences;
+        return (
+          <div className="modal-backdrop category-details-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setSelectedRecurringId(""); }}>
+            <div className="category-details-dialog" role="dialog" aria-modal="true" aria-label={`${r.name} recurring payment details`}>
+              <div className="category-details-header">
+                <span className="category-details-icon" style={{ background: "color-mix(in srgb, var(--purple) 14%, transparent)", color: "var(--purple)" }}>
+                  <Repeat2 size={22} strokeWidth={1.9} />
+                </span>
+                <div>
+                  <span className="eyebrow">RECURRING PAYMENT · {frequencyLabel(r).toUpperCase()}</span>
+                  <h2>{r.name}</h2>
+                  <p>{useJars && jar ? `${jar.name} → ` : ""}{acct?.name || "No account"} · {r.category}</p>
+                </div>
+                <button type="button" className="category-details-close" aria-label="Close" onClick={() => setSelectedRecurringId("")}><X size={21} /></button>
+              </div>
+              <div className="category-details-body">
+                <div className="category-details-actions">
+                  <button type="button" className="outline-btn" onClick={() => { setSelectedRecurringId(""); open("recurring", r); }}><Pencil size={14} /> Edit</button>
+                  <button type="button" className="cd-danger-outline" onClick={() => { void remove("recurring", r); }}><Trash2 size={14} /> Delete</button>
+                  {nextUnpaid && (
+                    <button type="button" className="primary-btn" disabled={!!paying} onClick={() => markPaid(r, nextUnpaid)}>
+                      <Check size={14} /> {paying === `${r.id}:${nextUnpaid}` ? "Saving..." : `Mark ${new Date(`${nextUnpaid}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })} paid`}
+                    </button>
+                  )}
+                </div>
+
+                <div className="cd-metrics">
+                  <div><small>Per payment</small><strong className="sensitive">{format(amount(r.amount), currency)}</strong></div>
+                  <div><small>Total in {monthName(month).split(" ")[0]}</small><strong className="sensitive">{format(monthTotal, currency)}</strong></div>
+                  <div><small>Paid this month</small><strong className="positive sensitive">{format(monthPaid, currency)}</strong></div>
+                </div>
+
+                <div className="cd-kv">
+                  <div><span>Schedule</span><b>{frequencyLabel(r)}</b></div>
+                  <div><span>Status</span><b>{paused ? "Paused" : "Active"}</b></div>
+                  <div><span>Category</span><b>{String(r.category || "—")}</b></div>
+                  <div><span>{useJars ? "Pay from" : "Account"}</span><b>{useJars && jar ? `${jar.name} (${acct?.name || "Unmapped"})` : (acct?.name || "Not linked")}</b></div>
+                  {r.startDate && <div><span>Starts</span><b>{dateLabel(String(r.startDate))}</b></div>}
+                  {r.endDate && <div><span>Ends</span><b>{dateLabel(String(r.endDate))}</b></div>}
+                  {r.note && <div><span>Notes</span><b>{String(r.note)}</b></div>}
+                </div>
+
+                <div className="cd-section-title">
+                  <span>Due dates in {monthName(month)}</span>
+                  <span>{summary.occurrences.length ? `${summary.paidOccurrences}/${summary.occurrences.length} paid` : ""}</span>
+                </div>
+                {paused ? (
+                  <div className="cd-empty">This payment is <strong>paused</strong>. Tap Edit above to resume scheduling due dates.</div>
+                ) : summary.occurrences.length ? (
+                  <div className="cd-list">
+                    {summary.occurrences.map(date => {
+                      const status = occurrenceStatus(r, data, date);
+                      const dayDiff = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${todayDate}T00:00:00Z`)) / 86_400_000);
+                      const hint = status === "paid" ? "Recorded as an expense" : dayDiff < 0 ? `Overdue by ${-dayDiff} day${dayDiff === -1 ? "" : "s"}` : dayDiff === 0 ? "Due today" : `Due in ${dayDiff} day${dayDiff === 1 ? "" : "s"}`;
+                      return (
+                        <div className="cd-row" key={date}>
+                          <span className={`cc-date-badge ${status === "overdue" ? "late" : status === "paid" ? "paid" : ""}`}>
+                            <small>{new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short" })}</small>
+                            <strong>{date.slice(-2)}</strong>
+                          </span>
+                          <div className="cd-row-main">
+                            <strong>{dateLabel(date)}</strong>
+                            <small>{hint}</small>
+                          </div>
+                          <span className={`cc-pill ${status === "paid" ? "good" : status === "overdue" ? "danger" : status === "due" ? "warn" : "info"}`}>{status}</span>
+                          <strong className="cd-row-amt">{format(amount(r.amount), currency)}</strong>
+                          {status !== "paid" && date <= lastDayThisMonth && (
+                            <button type="button" className="pay-btn" disabled={!!paying} onClick={() => markPaid(r, date)}>
+                              {paying === `${r.id}:${date}` ? "Saving..." : "Mark paid"}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="cd-empty">
+                    Nothing due in {monthName(month)}.{summary.nextAfter ? <> Next payment: <strong>{dateLabel(summary.nextAfter)}</strong>.</> : " This schedule has ended."}
+                  </div>
+                )}
+
+                <p className="account-detail-footnote" style={{ marginTop: 14 }}>
+                  Payments are reminders until you tap &ldquo;Mark paid&rdquo;, which records one expense on that date from the linked {useJars ? "jar and account" : "account"}.
+                </p>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </>}
     {saleAsset && <InvestmentSaleDialog asset={saleAsset} data={data} currency={currency} close={() => setSaleAsset(null)} commit={commit} say={say} />}
     {quoteAsset && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setQuoteAsset(null); }}><div className="modal-card quote-modal" role="dialog" aria-modal="true" aria-label="Add price snapshot"><div className="modal-header"><div><span className="eyebrow">{quoteAsset.assetType === "Chit fund" ? "CHIT VALUE HISTORY" : "PRICE HISTORY"}</span><h2>{quoteAsset.assetType === "Chit fund" ? "Update estimated value" : "Add a price snapshot"}</h2><p className="quote-subtitle">{quoteAsset.name} · {quoteAsset.quantity} units</p></div><button className="icon-button" onClick={() => setQuoteAsset(null)}><X size={20} /></button></div><div className="modal-body"><label className="form-field"><span>Price date</span><input type="date" value={quoteDate} onChange={e => setQuoteDate(e.target.value)} /></label><label className="form-field"><span>{quoteAsset.assetType === "Chit fund" ? `Estimated present value (${currency})` : `Price per unit (${currency})`}</span><input type="number" min="0.0001" step="any" placeholder="0.00" value={quotePrice} onChange={e => setQuotePrice(e.target.value)} /></label><div className="quote-preview"><span>{quoteAsset.assetType === "Chit fund" ? "Estimated chit value" : "Holding value at this price"}</span><strong>{format(amount(quotePrice) * amount(quoteAsset.quantity), currency)}</strong></div><p className="form-hint">If a price already exists for this date, it will be replaced. The latest dated price is shown as the current price.</p></div><div className="modal-footer"><button className="cancel-btn" onClick={() => setQuoteAsset(null)}>Cancel</button><button className="primary-btn" disabled={quoteSaving} onClick={saveQuote}>{quoteSaving ? "Saving..." : <><Check size={16} /> Save price</>}</button></div></div></div>}
