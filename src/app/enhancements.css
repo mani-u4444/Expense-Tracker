@@ -211,23 +211,224 @@
 }
 .period-today:hover{background:var(--purple);color:#fff;border-color:var(--purple)}
 
-/* 8. Enhanced Transactions filters & date grouping */
-.filters-row.tx-filters-rich{flex-wrap:wrap;align-items:center;gap:8px}
-.filters-row.tx-filters-rich .search-box{min-width:200px;max-width:300px}
-.filters-row.tx-filters-rich .filter-select{height:38px;background:var(--surface)}
-.filters-row.tx-filters-rich .filter-select select{max-width:130px}
-.tx-scope-btn{
+/* 8. Enhanced Transactions header, filters & date grouping */
+.app-shell .tx-stats>div{min-width:0}
+.app-shell .tx-stats strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.dark-app .title-count{background:color-mix(in srgb,var(--purple) 20%,transparent);color:#c9bfff}
+
+.app-shell .tx-panel .tx-panel-head{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.app-shell .tx-panel .tx-panel-title{flex:1 1 auto;min-width:0;margin-right:auto}
+.app-shell .tx-panel .tx-panel-title h2{display:flex;align-items:center;gap:7px;min-width:0}
+.app-shell .tx-panel .tx-panel-title h2>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-shell .tx-panel .tx-panel-title .title-count{flex:none;margin-left:0;vertical-align:0}
+
+/* Uniform 38px control height across scope button, period picker, search, selects & export */
+.app-shell .tx-panel .tx-scope-btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
   height:38px;
-  padding:0 11px;
+  min-height:38px;
+  padding:0 12px;
   border:1px solid var(--line);
-  border-radius:8px;
+  border-radius:9px;
   background:var(--surface);
   color:var(--muted);
   font:800 11px 'DM Sans',sans-serif;
   white-space:nowrap;
+  flex:none;
   transition:.15s;
 }
-.tx-scope-btn.on{border-color:var(--purple);background:color-mix(in srgb,var(--purple) 10%,var(--surface));color:var(--purple)}
+.app-shell .tx-panel .tx-scope-btn:hover{border-color:color-mix(in srgb,var(--purple) 45%,var(--line));color:var(--text)}
+.app-shell .tx-panel .tx-scope-btn.on{border-color:var(--purple);background:color-mix(in srgb,var(--purple) 10%,var(--surface));color:var(--purple)}
+.app-shell .tx-panel .period-wrap{flex:none;gap:6px}
+.app-shell .tx-panel .period-control,
+.app-shell .tx-panel .period-today{height:38px;min-height:38px;border-radius:9px}
+
+.app-shell .tx-panel .filters-row.tx-filters-rich{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  margin:16px 0 8px;
+}
+.app-shell .tx-panel .filters-row.tx-filters-rich .search-box{
+  flex:1 1 220px;
+  min-width:180px;
+  max-width:340px;
+  height:38px;
+  min-height:38px;
+  border-radius:9px;
+  background:var(--bg);
+  gap:8px;
+  padding:0 10px 0 11px;
+  transition:border-color .15s,box-shadow .15s;
+}
+.app-shell .tx-panel .filters-row.tx-filters-rich .search-box:focus-within{
+  border-color:color-mix(in srgb,var(--purple) 55%,var(--line));
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--purple) 12%,transparent);
+}
+.app-shell .tx-panel .filters-row.tx-filters-rich .search-box svg{flex:none}
+.app-shell .tx-panel .filters-row.tx-filters-rich .search-box input{min-width:0;font-size:12px}
+.tx-search-clear{
+  flex:none;
+  width:22px;
+  height:22px;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:var(--muted);
+  display:grid;
+  place-items:center;
+  padding:0;
+}
+.tx-search-clear:hover{background:var(--line);color:var(--text)}
+
+.app-shell .tx-panel .filters-row.tx-filters-rich .filter-select{
+  position:relative;
+  display:flex;
+  align-items:center;
+  height:38px;
+  min-height:38px;
+  min-width:0;
+  padding:0;
+  border-radius:9px;
+  background:var(--surface);
+  transition:border-color .15s;
+}
+.app-shell .tx-panel .filters-row.tx-filters-rich .filter-select:focus-within{
+  border-color:color-mix(in srgb,var(--purple) 55%,var(--line));
+}
+.app-shell .tx-panel .filters-row.tx-filters-rich .filter-select svg{
+  position:absolute;
+  top:50%;
+  transform:translateY(-50%);
+  pointer-events:none;
+  flex:none;
+  color:var(--muted);
+}
+.app-shell .tx-panel .filters-row.tx-filters-rich .filter-select .fs-lead{left:10px}
+.app-shell .tx-panel .filters-row.tx-filters-rich .filter-select .fs-chev{right:9px}
+.app-shell .tx-panel .filters-row.tx-filters-rich .filter-select select{
+  width:auto;
+  height:100%;
+  min-width:0;
+  max-width:165px;
+  padding:0 28px 0 11px;
+  font-size:11.5px;
+  font-weight:700;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  color:var(--text);
+}
+.app-shell .tx-panel .filters-row.tx-filters-rich .filter-select.has-lead select{padding-left:30px}
+.app-shell .tx-panel .filters-row.tx-filters-rich .tx-export-btn{
+  height:38px;
+  min-height:38px;
+  border-radius:9px;
+  padding:0 13px;
+  gap:6px;
+  font-size:11.5px;
+  margin-left:auto;
+  flex:none;
+}
+
+/* Tablet: full-width search on row 1, evenly spaced filters + export on row 2 */
+@media(max-width:1060px){
+  .app-shell .tx-panel .filters-row.tx-filters-rich .search-box{flex:1 1 100%;max-width:none}
+  .app-shell .tx-panel .filters-row.tx-filters-rich .filter-select{flex:1 1 130px}
+  .app-shell .tx-panel .filters-row.tx-filters-rich .filter-select select{width:100%;max-width:none}
+  .app-shell .tx-panel .filters-row.tx-filters-rich .tx-export-btn{margin-left:0}
+}
+
+/* Mobile: crisp aligned grid with zero ragged edges or mismatched widths */
+@media(max-width:760px){
+  .app-shell .tx-panel{padding:14px}
+  .app-shell .tx-panel .tx-panel-head{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;
+    gap:10px 8px;
+    margin-bottom:0;
+  }
+  .app-shell .tx-panel .tx-panel-title{margin-right:0}
+  .app-shell .tx-panel .tx-panel-title h2{margin:0;font-size:14px}
+  .app-shell .tx-panel .tx-scope-btn{height:34px;min-height:34px;padding:0 11px;font-size:11px;justify-self:end}
+  .app-shell .tx-panel .period-wrap{grid-column:1/-1;display:flex;width:100%;gap:8px}
+  .app-shell .tx-panel .period-control{flex:1;min-width:0;height:38px;min-height:38px;justify-content:space-between;padding:0 6px;font-size:12px}
+  .app-shell .tx-panel .period-control span{flex:1;min-width:0;justify-content:center;gap:6px}
+  .app-shell .tx-panel .period-today{height:38px;min-height:38px;flex:none;padding:0 12px;font-size:11px}
+
+  .app-shell .tx-panel .filters-row.tx-filters-rich{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+    margin:10px 0 6px;
+  }
+  .app-shell .tx-panel .filters-row.tx-filters-rich .search-box{
+    grid-column:1/-1;
+    width:100%;
+    min-width:0;
+    max-width:none;
+    height:38px;
+    min-height:38px;
+  }
+  .app-shell .tx-panel .filters-row.tx-filters-rich .filter-select{
+    width:100%;
+    min-width:0;
+    height:38px;
+    min-height:38px;
+  }
+  .app-shell .tx-panel .filters-row.tx-filters-rich .filter-select select{
+    max-width:none;
+    font-size:11.5px;
+    padding-right:26px;
+  }
+  .app-shell .tx-panel .filters-row.tx-filters-rich .tx-export-btn{
+    width:100%;
+    height:38px;
+    min-height:38px;
+    margin-left:0;
+    justify-content:center;
+  }
+  .app-shell .tx-panel .filters-row.tx-filters-rich.has-jars .tx-export-btn{
+    grid-column:1/-1;
+  }
+  .app-shell .tx-panel .txg-group .transaction-date{display:none}
+}
+
+@media(max-width:520px){
+  .app-shell .tx-page-heading{margin-bottom:10px;align-items:stretch}
+  .app-shell .tx-page-heading .heading-btn{width:100%;min-height:38px}
+  .app-shell .tx-stats{gap:8px;margin-bottom:12px}
+  .app-shell .tx-stats>div{padding:11px 12px}
+  .app-shell .tx-stats strong{font-size:15px}
+  .app-shell .tx-panel .tx-summary-strip{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;
+    gap:8px;
+    padding:9px 11px;
+  }
+  .app-shell .tx-panel .tx-summary-strip>div{gap:4px 10px;font-size:10.5px}
+  .app-shell .tx-panel .tx-clear-filters{white-space:nowrap;font-size:10.5px}
+  .app-shell .tx-panel .transaction-row{gap:8px;padding:11px 0}
+  .app-shell .tx-panel .transaction-amount{min-width:0;font-size:11.5px;font-variant-numeric:tabular-nums}
+  .app-shell .tx-panel .tx-row-actions{gap:0;margin-right:-4px}
+  .app-shell .tx-panel .tx-row-actions .icon-button{width:28px;height:28px;padding:4px}
+}
+@media(max-width:380px){
+  .app-shell .tx-panel .tx-panel-title h2{font-size:13px}
+  .app-shell .tx-panel .tx-scope-btn{padding:0 9px;font-size:10.5px}
+}
 .tx-summary-strip{
   display:flex;
   align-items:center;
